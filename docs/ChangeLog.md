@@ -4,22 +4,24 @@ All notable project changes for **Floating Notes (`FloatNote`)** are documented 
 
 ## Unreleased
 
-### Added
-- **6-Minute IP Temporary Notes (Zero Keyword, Zero Login):** Added `src/lib/temp-server.ts`, `/api/temp/notes` (`GET`/`POST`/`PUT`/`DELETE`), `src/components/TempCountdown.tsx`, and MongoDB TTL indexing (`expiresAt`) in `src/models/Note.ts` (plus in-memory fallback when `MONGODB_URI` is unset locally) so users can keep ephemeral notes tied to their IP for 6 minutes before automatic expiration.
-- **Image Paste, Drag/Drop & Compression:** Added `src/lib/imageHelper.ts` and `@tiptap/extension-image` inside `src/lib/editorExtensions.ts` so pasting screenshots (`Ctrl+V`), dropping image files, or picking files via `ImagePlus` compresses and embeds images inline across main and floating editors.
-- **Enhanced Markdown (`.md`) Support:** Added `src/lib/markdownHelper.ts` (`looksLikeMarkdown`, `markdownToHtml`), raw `MD` toggle mode in `src/components/Editor.tsx`, `.md`/`.txt` file import & drop (`Sidebar.tsx` + `Editor.tsx`), Copy as Markdown buttons, and image/math serialization inside `src/lib/exporter.ts`.
-- **LaTeX Math Support (`KaTeX`):** Added `src/lib/mathExtension.tsx` (`InlineMath` `$...$` and `BlockMath` `$$...$$` input rules + click-to-edit NodeViews) with `katex` CSS bundled in `src/app/layout.tsx` and `<base>` stylesheet cloning in `src/lib/floating.ts` for Document PiP windows.
-- **Shared Floating Toolbar & Redesigned Floating Views:** Added `src/components/FloatingToolbar.tsx` and upgraded `FloatingPiPContent.tsx`, `src/app/floating/page.tsx`, and `FloatingMiniPad.tsx` with a 2px note accent stripe, collapsible toolbar for minimal viewing, note cycle arrows (`<`/`>`), inline title editing, Markdown copy, word count, and live temp countdown.
-
 ### Changed
-- `src/store/useNoteStore.ts`, `src/lib/migrate.ts`, `src/lib/workspaceActions.ts`, `src/components/WorkspaceCoordinator.tsx`, and `src/components/WorkspaceModal.tsx` updated to support `'temp'` workspace mode alongside `'local'`, `'keyword'`, and `'account'`.
-- `src/lib/note-mapper.ts` updated to serialize optional `expiresAt` timestamps.
-- `src/lib/core.test.ts` expanded to 8 unit tests covering Markdown/math round-trips and 6-minute IP temporary storage.
+- **Seamless Guest Temporary Notes (Zero Time-Bomb UI):** Removed separate `Temp 6m` workspace tab, red countdown badges (`TempCountdown.tsx`), and `#temp` tags. Unauthenticated users simply click **New Note**, and `workspaceActions.ts` + `WorkspaceCoordinator.tsx` silently persist & merge notes via `localStorage` + background IP-scoped `/api/temp/notes` across reloads and tabs, keeping `WorkspaceModal.tsx` focused on the 3 clean access options (**Keyword**, **Email**, **Google**).
+- **Live Bidirectional Floating Sync:** Updated `Editor.tsx`, `FloatingPiPContent.tsx`, `FloatingMiniPad.tsx`, `src/app/floating/page.tsx`, and `workspaceActions.ts` so Zustand updates immediately (`0ms`) and focus guards check `document.hasFocus()` + `mainEditorWrapRef` / `padWrapperRef` with TipTap `{ emitUpdate: false }`, keeping main and floating notes synced live on every keystroke.
+- **Slimmer FIFA-Style Floating UI + Bezelless Card Option:** Updated `openDocumentPiPWindow()` (`disallowReturnToOpener: true`, `340x240`), stripped bulky stacked headers and footers from `FloatingPiPContent.tsx` and `/floating/page.tsx` down to a single 30px strip with collapsed-by-default `Aa` toolbar, and added a desktop `Card` toggle in `FloatingDock.tsx` for 100% bezelless in-app floating via `FloatingMiniPad.tsx`.
+
+### Removed
+- `src/components/TempCountdown.tsx` (countdown UI removed in favor of silent background retention).
+
+## 2026-12-15 - Temporary IP Backend, Image Paste, Markdown & LaTeX (`c37893f`)
+
+### Added
+- `src/lib/temp-server.ts` and `/api/temp/notes` (`GET`/`POST`/`PUT`/`DELETE`) with MongoDB TTL index (`expiresAt`) and local in-memory fallback.
+- `src/lib/imageHelper.ts` (canvas compression + `Ctrl+V` / drag-drop image paste), `src/lib/markdownHelper.ts` (smart `.md` paste, import, raw `MD` toggle), `src/lib/mathExtension.tsx` (KaTeX `$...$` & `$$...$$` nodes), `src/lib/editorExtensions.ts`, and `src/components/FloatingToolbar.tsx`.
 
 ## 2026-12-14 - Redesign, Keyword Spaces & Document PiP Engine (`ebaddef`)
 
 ### Added
-- Zero-password Keyword workspaces (`/api/keyword/session`, `/api/keyword/notes`, `keyword.ts`, `keyword-server.ts`), Document PiP (`FloatingPiPContent.tsx`), Mobile Mini-Pad (`FloatingMiniPad.tsx`), 3-tab `WorkspaceModal.tsx`, `WorkspaceCoordinator.tsx`, `workspaceActions.ts`, `core.test.ts`, and `.env.example`.
+- Zero-password Keyword workspaces (`/api/keyword/session`, `/api/keyword/notes`, `keyword.ts`, `keyword-server.ts`), Document PiP (`FloatingPiPContent.tsx`), Mobile Mini-Pad (`FloatingMiniPad.tsx`), `WorkspaceModal.tsx`, `WorkspaceCoordinator.tsx`, `workspaceActions.ts`, `core.test.ts`, and `.env.example`.
 - `docs/about_project.md`, `docs/backlog.md`, `docs/ChangeLog.md`, `docs/codebase_map.md`, and `AGENTS.md`.
 
 ### Changed

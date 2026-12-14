@@ -19,14 +19,8 @@ import {
   handleRichPaste,
 } from '@/lib/editorExtensions';
 import { subscribeSyncEvents } from '@/lib/floating';
-import {
-  connectTempWorkspace,
-  createAndSyncNote,
-  updateAndSyncNote,
-  wipeTempWorkspace,
-} from '@/lib/workspaceActions';
+import { createAndSyncNote, updateAndSyncNote } from '@/lib/workspaceActions';
 import FloatingDock from './FloatingDock';
-import TempCountdown from './TempCountdown';
 import {
   Bold,
   Italic,
@@ -57,10 +51,8 @@ import {
   ImagePlus,
   Sigma,
   FileCode2,
-  Clock,
   Copy,
   Check,
-  Trash2,
 } from 'lucide-react';
 
 interface EditorToolbarProps {
@@ -172,10 +164,10 @@ export default function Editor() {
   } = useNoteStore();
 
   const activeNote = notes.find((n) => n.id === activeNoteId);
-  const debounceTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const activeNoteIdRef = useRef<string | null>(activeNoteId);
   const prevSyncedNoteIdRef = useRef<string | null>(null);
   const editorRef = useRef<TipTapEditor | null>(null);
+  const mainEditorWrapRef = useRef<HTMLDivElement>(null);
   const imageInputRef = useRef<HTMLInputElement>(null);
 
   const [showExportMenu, setShowExportMenu] = useState(false);
@@ -186,6 +178,7 @@ export default function Editor() {
   const [markdownNoteId, setMarkdownNoteId] = useState<string | null>(null);
   const [markdownDraft, setMarkdownDraft] = useState('');
   const [copiedMd, setCopiedMd] = useState(false);
+
   const isMarkdownActive = Boolean(activeNote && markdownMode && markdownNoteId === activeNote.id);
 
   useEffect(() => {
@@ -212,11 +205,10 @@ export default function Editor() {
       const targetId = activeNoteIdRef.current;
       if (!targetId) return;
       const html = ed.getHTML();
-
-      if (debounceTimerRef.current) clearTimeout(debounceTimerRef.current);
-      debounceTimerRef.current = setTimeout(() => {
-        updateAndSyncNote(targetId, { content: html });
-      }, 450);
+      const current = useNoteStore.getState().notes.find((n) => n.id === targetId);
+      if (current && current.content === html) return;
+      // Update store immediately so floating windows mirror changes live
+      updateAndSyncNote(targetId, { content: html });
     },
   });
 
@@ -224,19 +216,25 @@ export default function Editor() {
     editorRef.current = editor;
   }, [editor]);
 
-  // Update TipTap content when switching active notes or receiving cloud updates
+  // Sync note switches and live incoming edits from floating windows (checks real OS window focus!)
   useEffect(() => {
     if (!editor) return;
     if (!activeNote) {
       prevSyncedNoteIdRef.current = null;
-      if (editor.getHTML() !== '<p></p>') editor.commands.setContent('');
+      if (editor.getHTML() !== '<p></p>') {
+        editor.commands.setContent('', { emitUpdate: false });
+      }
       return;
     }
-    const isFocused = document.activeElement?.closest('.ProseMirror');
+
     const noteSwitched = activeNote.id !== prevSyncedNoteIdRef.current;
     prevSyncedNoteIdRef.current = activeNote.id;
-    if ((noteSwitched || !isFocused) && editor.getHTML() !== activeNote.content) {
-      editor.commands.setContent(activeNote.content || '');
+
+    const isActivelyFocusedHere =
+      document.hasFocus() && Boolean(mainEditorWrapRef.current?.contains(document.activeElement));
+
+    if ((noteSwitched || !isActivelyFocusedHere) && editor.getHTML() !== activeNote.content) {
+      editor.commands.setContent(activeNote.content || '', { emitUpdate: false });
     }
   }, [activeNote, editor]);
 
@@ -251,9 +249,10 @@ export default function Editor() {
       if (Object.keys(patch).length > 0) {
         store.updateNote(noteId, patch);
       }
-      const isFocused = document.activeElement?.closest('.ProseMirror');
-      if (!isFocused && editor && typeof content === 'string' && editor.getHTML() !== content) {
-        editor.commands.setContent(content);
+      const isActivelyFocusedHere =
+        document.hasFocus() && Boolean(mainEditorWrapRef.current?.contains(document.activeElement));
+      if (!isActivelyFocusedHere && editor && typeof content === 'string' && editor.getHTML() !== content) {
+        editor.commands.setContent(content, { emitUpdate: false });
       }
     };
 
@@ -272,7 +271,7 @@ export default function Editor() {
           if (!raw) return;
           const parsed = JSON.parse(raw);
           const storedNote = parsed?.state?.notes?.find(
-            (n: { id: string; content?: string; updatedAt?: number }) =>
+            (n: { id: string; content?: string; title?: string; updatedAt?: number }) =>
               n.id === activeNoteIdRef.current
           );
           const current = useNoteStore
@@ -282,12 +281,12 @@ export default function Editor() {
             storedNote &&
             current &&
             storedNote.updatedAt > current.updatedAt &&
-            storedNote.content !== current.content
+            (storedNote.content !== current.content || storedNote.title !== current.title)
           ) {
             applyIncoming(storedNote.id, storedNote.content, storedNote.title);
           }
         } catch {}
-      }, 900);
+      }, 400);
     }
 
     return () => {
@@ -295,12 +294,6 @@ export default function Editor() {
       if (pollTimer) clearInterval(pollTimer);
     };
   }, [editor, floatingWindowOpen]);
-
-  useEffect(() => {
-    return () => {
-      if (debounceTimerRef.current) clearTimeout(debounceTimerRef.current);
-    };
-  }, []);
 
   const handleToggleMarkdown = () => {
     if (!activeNote) return;
@@ -311,7 +304,7 @@ export default function Editor() {
       setMarkdownMode(true);
     } else {
       const convertedHtml = markdownToHtml(markdownDraft);
-      editor?.commands.setContent(convertedHtml);
+      editor?.commands.setContent(convertedHtml, { emitUpdate: false });
       updateAndSyncNote(activeNote.id, { content: convertedHtml }, true);
       setMarkdownMode(false);
       setMarkdownNoteId(null);
@@ -321,13 +314,9 @@ export default function Editor() {
   const handleMarkdownDraftChange = (val: string) => {
     setMarkdownDraft(val);
     if (!activeNote) return;
-    const id = activeNote.id;
-    if (debounceTimerRef.current) clearTimeout(debounceTimerRef.current);
-    debounceTimerRef.current = setTimeout(() => {
-      const html = markdownToHtml(val);
-      editor?.commands.setContent(html);
-      updateAndSyncNote(id, { content: html });
-    }, 450);
+    const html = markdownToHtml(val);
+    editor?.commands.setContent(html, { emitUpdate: false });
+    updateAndSyncNote(activeNote.id, { content: html });
   };
 
   const handleImageFileSelect = async (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -410,7 +399,7 @@ export default function Editor() {
         </div>
 
         <div className="flex-1 flex items-center justify-center p-6">
-          <div className="max-w-2xl w-full space-y-6">
+          <div className="max-w-xl w-full space-y-6">
             <div className="text-center space-y-2">
               <span
                 className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-medium"
@@ -423,7 +412,7 @@ export default function Editor() {
                 Write notes that stay on top of your work.
               </h2>
               <p className="text-sm leading-relaxed" style={{ color: 'var(--text-muted)' }}>
-                Supports rich text, pasted images, Markdown, and LaTeX math. Float any note above other apps, start a 6-minute IP temp note with zero login, or open a Keyword/Account workspace.
+                Start writing immediately without login (your temporary notes stay across reloads and tabs), float any note above other apps, or sign in with Keyword, Email, or Google.
               </p>
             </div>
 
@@ -435,20 +424,7 @@ export default function Editor() {
                 style={{ background: 'var(--accent)' }}
               >
                 <Plus size={16} />
-                Create Note
-              </button>
-              <button
-                type="button"
-                onClick={() => void connectTempWorkspace(false, true)}
-                className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-xl text-sm font-medium cursor-pointer"
-                style={{
-                  background: 'color-mix(in srgb, var(--warn) 12%, transparent)',
-                  border: '1px solid color-mix(in srgb, var(--warn) 35%, transparent)',
-                  color: 'var(--warn)',
-                }}
-              >
-                <Clock size={15} />
-                Temp 6m Note (No Keyword)
+                New Note
               </button>
               <button
                 type="button"
@@ -465,7 +441,7 @@ export default function Editor() {
               </button>
             </div>
 
-            <div className="grid sm:grid-cols-4 gap-3 pt-2">
+            <div className="grid sm:grid-cols-3 gap-3 pt-2">
               <div
                 className="p-4 rounded-2xl"
                 style={{ background: 'var(--bg-card)', border: '1px solid var(--border)' }}
@@ -473,27 +449,17 @@ export default function Editor() {
                 <PictureInPicture2 size={18} style={{ color: 'var(--accent)' }} />
                 <h3 className="text-xs font-semibold mt-2.5">Always On Top</h3>
                 <p className="text-[11px] mt-1 leading-relaxed" style={{ color: 'var(--text-muted)' }}>
-                  Resizable live floating note over code, docs, or videos.
+                  Float notes as a clean always-on-top window or bezelless in-app card.
                 </p>
               </div>
               <div
                 className="p-4 rounded-2xl"
                 style={{ background: 'var(--bg-card)', border: '1px solid var(--border)' }}
               >
-                <Clock size={18} style={{ color: 'var(--warn)' }} />
-                <h3 className="text-xs font-semibold mt-2.5">6-Min IP Temp</h3>
+                <KeyRound size={18} style={{ color: 'var(--warn)' }} />
+                <h3 className="text-xs font-semibold mt-2.5">Keyword Access</h3>
                 <p className="text-[11px] mt-1 leading-relaxed" style={{ color: 'var(--text-muted)' }}>
-                  Zero-keyword scratchpad on your IP that self-deletes after 6 min.
-                </p>
-              </div>
-              <div
-                className="p-4 rounded-2xl"
-                style={{ background: 'var(--bg-card)', border: '1px solid var(--border)' }}
-              >
-                <KeyRound size={18} style={{ color: 'var(--accent)' }} />
-                <h3 className="text-xs font-semibold mt-2.5">Keyword Space</h3>
-                <p className="text-[11px] mt-1 leading-relaxed" style={{ color: 'var(--text-muted)' }}>
-                  Enter a memorable keyword for passwordless everyday notes.
+                  Type a keyword with zero password for everyday notes anywhere, or use Email/Google.
                 </p>
               </div>
               <div
@@ -501,9 +467,9 @@ export default function Editor() {
                 style={{ background: 'var(--bg-card)', border: '1px solid var(--border)' }}
               >
                 <ShieldCheck size={18} style={{ color: 'var(--success)' }} />
-                <h3 className="text-xs font-semibold mt-2.5">Images + .md + LaTeX</h3>
+                <h3 className="text-xs font-semibold mt-2.5">Images, .md & LaTeX</h3>
                 <p className="text-[11px] mt-1 leading-relaxed" style={{ color: 'var(--text-muted)' }}>
-                  Paste screenshots, import/edit Markdown, and write $LaTeX$ math.
+                  Paste screenshots, import/edit Markdown, and render $LaTeX$ math live.
                 </p>
               </div>
             </div>
@@ -527,7 +493,6 @@ export default function Editor() {
         className="hidden"
       />
 
-      {/* Top Contextual Bar */}
       <header
         className="sticky top-0 z-20 px-3 sm:px-6 py-2 border-b shrink-0"
         style={{
@@ -560,11 +525,7 @@ export default function Editor() {
               ) : syncStatus === 'synced' ? (
                 <>
                   <CheckCircle2 size={11} style={{ color: 'var(--success)' }} />
-                  {workspaceMode === 'keyword'
-                    ? `Keyword: ${activeKeyword}`
-                    : workspaceMode === 'temp'
-                      ? 'Temp IP note'
-                      : 'Cloud synced'}
+                  {workspaceMode === 'keyword' ? `Keyword: ${activeKeyword}` : 'Synced'}
                 </>
               ) : syncStatus === 'error' ? (
                 <>
@@ -572,11 +533,9 @@ export default function Editor() {
                   Saved locally
                 </>
               ) : (
-                'Local saved'
+                'Saved'
               )}
             </span>
-
-            {activeNote.expiresAt && <TempCountdown expiresAt={activeNote.expiresAt} />}
           </div>
 
           <div className="flex items-center gap-1.5 shrink-0">
@@ -727,7 +686,6 @@ export default function Editor() {
         onInsertMathBlock={handleInsertMathBlock}
       />
 
-      {/* Keyword or Temporary Mode Info Strip */}
       {workspaceMode === 'keyword' && !keywordBannerDismissed && (
         <div
           className="px-4 sm:px-6 py-2 border-b flex items-center justify-between gap-2 text-[11px] shrink-0"
@@ -760,31 +718,6 @@ export default function Editor() {
         </div>
       )}
 
-      {workspaceMode === 'temp' && (
-        <div
-          className="px-4 sm:px-6 py-2 border-b flex items-center justify-between gap-2 text-[11px] shrink-0"
-          style={{
-            background: 'color-mix(in srgb, var(--warn) 10%, transparent)',
-            borderColor: 'var(--border)',
-            color: 'var(--text-muted)',
-          }}
-        >
-          <span className="truncate">
-            Temporary IP space (no keyword): auto-deletes after 6 minutes. Do not store sensitive info.
-          </span>
-          <button
-            type="button"
-            onClick={() => void wipeTempWorkspace()}
-            className="inline-flex items-center gap-1 px-2 py-0.5 rounded font-medium cursor-pointer shrink-0"
-            style={{ color: 'var(--danger)', background: 'var(--bg-card)', border: '1px solid var(--border)' }}
-          >
-            <Trash2 size={11} />
-            Clear Now
-          </button>
-        </div>
-      )}
-
-      {/* Centered Writing Surface */}
       <div
         className="flex-1 overflow-y-auto"
         onClick={() => {
@@ -848,14 +781,13 @@ export default function Editor() {
               }}
             />
           ) : (
-            <div className="pt-2">
+            <div ref={mainEditorWrapRef} className="pt-2">
               <EditorContent editor={editor} />
             </div>
           )}
         </div>
       </div>
 
-      {/* Footer */}
       <footer
         className="px-4 sm:px-6 py-1.5 border-t flex items-center justify-between text-[11px] shrink-0"
         style={{ background: 'var(--bg-sidebar)', borderColor: 'var(--border)', color: 'var(--text-muted)' }}

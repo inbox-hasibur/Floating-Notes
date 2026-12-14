@@ -4,35 +4,34 @@
 
 ## Section 1: Core Requirements Summary (SRS Checklist)
 
-1. **Redesigned Always-On-Top Floating Widget (FIFA Score Widget Inspiration):**
-   - Desktop Chromium users shall float any note in a true OS-level Always-on-Top window (`Document Picture-in-Picture`) with 2px note color accent stripe, note cycling (`<`/`>`), inline title editing, collapsible toolbar for minimal viewing, Markdown copy, word count, and live temp countdown (`FloatingPiPContent.tsx`).
-   - Non-PiP desktop browsers shall fall back cleanly to `/floating` popup window (`BroadcastChannel` + `localStorage`), and mobile screens shall use a draggable, collapsible, corner-resizable `FloatingMiniPad.tsx`.
-2. **Four Workspace Access Modes (`WorkspaceModal.tsx`):**
-   - **Temporary IP Space (6 min, No Keyword, No Login):** Notes tied to the caller's hashed IP (`ownerType: 'temp'`) shall expire and auto-delete after 6 minutes, with live countdown UI and instant `Clear Now` wipe (`/api/temp/notes`).
-   - **Keyword Space (No Password):** Enter any unique keyword and press Enter for cross-device everyday notes, with strength feedback and privacy warnings.
-   - **Email + Password & Google OAuth (Private):** Private protected MongoDB workspaces via NextAuth.
-   - **Local Scratchpad (Offline):** Instant `localStorage` editing with optional merge into Temp, Keyword, or Account workspaces.
+1. **Slim Always-On-Top Floating Widget & Bezelless Card (`FloatingDock.tsx`):**
+   - Desktop Chromium users shall float any note in a clean OS-level Always-on-Top window (`Document Picture-in-Picture` with `disallowReturnToOpener: true`, 30px single-strip header, default collapsed `Aa` toolbar, note cycling, Copy `.md`).
+   - Desktop users shall also have a 1-click **Bezelless Card** (`Card` button -> `FloatingMiniPad.tsx`) with zero browser `localhost` chrome inside the app, plus `/floating` popup fallback for non-PiP browsers and touch `FloatingMiniPad` on mobile.
+   - Edits in any floating surface and the main editor shall synchronize live in real time (`0ms` Zustand update + `document.hasFocus()` / scoped ref focus guards + `emitUpdate: false`).
+2. **Seamless Guest Temporary Notes + 3 Access Options (`WorkspaceModal.tsx`):**
+   - Unauthenticated users clicking **New Note** shall write immediately without timers or extra setup; notes persist across reloads and tabs via `localStorage` + silent IP-scoped background sync (`/api/temp/notes`, 6-min TTL retention).
+   - **3 Access Options:** **Keyword (No Password)** for everyday cross-device notes (with privacy warning), **Email + Password**, and **Google OAuth** for private notes, with optional merge of temporary notes.
 3. **Advanced Rich Editor (Images, Markdown `.md`, LaTeX Math):**
-   - Users shall paste screenshots (`Ctrl+V`), drop images, or upload via `ImagePlus` with automatic canvas compression (`imageHelper.ts`).
-   - Users shall paste Markdown (`looksLikeMarkdown` auto-conversion), drop/import `.md` files, toggle raw `MD` source editing, copy as `.md`, and export `.md`/`.txt`/`.html`.
-   - Users shall write inline (`$...$`) and display (`$$...$$`) LaTeX math rendered via KaTeX with click-to-edit NodeViews (`mathExtension.tsx`).
+   - Paste screenshots (`Ctrl+V`), drop images, or upload via `ImagePlus` with automatic canvas compression (`imageHelper.ts`).
+   - Smart Markdown paste (`looksLikeMarkdown`), `.md` file import/drop, raw `MD` toggle, Copy `.md`, and `.md`/`.txt`/`.html` export (`markdownHelper.ts`, `exporter.ts`).
+   - Inline (`$...$`) and block (`$$...$$`) LaTeX math rendered via KaTeX with click-to-edit NodeViews (`mathExtension.tsx`).
 4. **Responsive Design & Quality Gates:**
    - Mobile drawer navigation, `100dvh` layout, horizontally scrollable toolbars, balanced Light/Dark themes, unit tests (`npm test`), TypeScript, ESLint, and production Next.js build.
 
 ## Section 2: Product Backlog
 
-**Access Modes, Auth & Temporary IP Backend**
-- [x] IP-scoped 6-minute temporary notes (`/api/temp/notes`, `src/lib/temp-server.ts`, MongoDB TTL index + in-memory fallback when `MONGODB_URI` is unset)
-- [x] Live `TempCountdown` badge & automatic client pruning on expiry (`src/components/TempCountdown.tsx`)
+**Access Modes, Guest Persistence & Backend**
+- [x] Silent IP-scoped temporary guest persistence (`/api/temp/notes`, `src/lib/temp-server.ts`, MongoDB TTL index + in-memory fallback) merged smoothly across reloads and tabs via `WorkspaceCoordinator.tsx`
+- [x] Clean 3-tab `WorkspaceModal.tsx` (Keyword with privacy advisory, Email Login/Register, Google OAuth)
 - [x] Keyword normalization, validation, strength estimator, and SHA-256 cookie/header resolver (`keyword.ts`, `keyword-server.ts`, `/api/keyword/*`)
 - [x] Consolidated `getAuthOptions()` (`src/lib/auth.ts`) with ephemeral local secret guard, normalized email login/register, and conditional Google OAuth
-- [x] Unified `workspaceActions.ts` + `WorkspaceCoordinator.tsx` for automatic CRUD sync, local merge, and clean disconnect
+- [x] Unified `workspaceActions.ts` for 0ms instant UI updates + 800ms debounced remote persistence
 - [ ] Optional per-note password lock inside private accounts
 
-**Redesigned Floating Engine**
-- [x] Shared `FloatingToolbar.tsx` across `FloatingPiPContent.tsx`, `/floating/page.tsx`, and `FloatingMiniPad.tsx`
+**Slim Floating Engine & Live Sync**
+- [x] Instant live bidirectional sync between `Editor.tsx`, `FloatingPiPContent.tsx`, `FloatingMiniPad.tsx`, and `/floating/page.tsx` using `document.hasFocus()` + `mainEditorWrapRef` + `{ emitUpdate: false }`
+- [x] Ultra-slim 30px header in PiP (`disallowReturnToOpener: true`), collapsed `Aa` toolbar by default, and desktop `Card` toggle for 100% bezelless in-app floating
 - [x] Document PiP `<base>` origin injection so KaTeX and Google fonts resolve cleanly inside `about:blank` PiP windows
-- [x] FIFA-style minimal toggle (collapse toolbar), note cycle arrows, 2px color accent bar, copy `.md`, and live countdown in floating surfaces
 
 **Advanced Editor (Image Paste, Markdown `.md`, LaTeX)**
 - [x] Image paste (`Ctrl+V`), drag/drop, file upload, and client canvas compression (`imageHelper.ts` + `@tiptap/extension-image`)
@@ -41,7 +40,7 @@
 - [ ] Table extension and syntax-highlighted code blocks (Lowlight/Shiki)
 
 **UI/UX, Tests & Verification**
-- [x] Balanced Light & Dark tokens (`globals.css`), mobile drawer (`Sidebar.tsx`), 4-tab `WorkspaceModal.tsx`, and redesigned `Editor.tsx`
+- [x] Balanced Light & Dark tokens (`globals.css`), mobile drawer (`Sidebar.tsx`), and redesigned `Editor.tsx`
 - [x] Unit test suite (`src/lib/core.test.ts`: 8/8 tests passing), `tsc --noEmit`, `eslint`, and `next build`
 - [ ] Keyboard shortcut palette (`Ctrl+K`) and folder/collection grouping
 
@@ -63,7 +62,7 @@
 ### Sprint 9 - Automated Tests, Auth Secret Guard & Docs Sync `[x]`
 - [x] Added `.env.example`, `core.test.ts`, and `resolveAuthSecret()` fallback in `src/lib/auth.ts`.
 
-### Sprint 10 - Floating Redesign, 6-Min IP Temp Notes, Image Paste, Markdown & LaTeX `[x]`
-- [x] Built `/api/temp/notes` and `src/lib/temp-server.ts` (6-minute IP-scoped TTL with MongoDB TTL index + in-memory fallback) and `TempCountdown.tsx`.
-- [x] Built `imageHelper.ts` (paste/drop/upload compression), `markdownHelper.ts` (`.md` paste/import/raw toggle), and `mathExtension.tsx` (KaTeX `$...$` / `$$...$$` nodes).
-- [x] Redesigned floating views (`FloatingToolbar.tsx`, `FloatingPiPContent.tsx`, `/floating/page.tsx`, `FloatingMiniPad.tsx`) with collapsible toolbar, note switching, 2px color bar, and `<base>` KaTeX font support.
+### Sprint 10 - Slim Floating Sync, Seamless IP Guest Notes, Image Paste, Markdown & LaTeX `[x]`
+- [x] Built `/api/temp/notes` and `src/lib/temp-server.ts` integrated silently into default guest mode so reloads and new tabs retain temporary notes without countdown UI.
+- [x] Built `imageHelper.ts`, `markdownHelper.ts`, and `mathExtension.tsx` (KaTeX `$...$` / `$$...$$`).
+- [x] Fixed live bidirectional floating sync (`document.hasFocus()`, `mainEditorWrapRef`, `{ emitUpdate: false }`), streamlined PiP (`disallowReturnToOpener: true`, 30px strip, collapsed `Aa` toolbar), and added desktop `Card` toggle for bezelless in-app floating.

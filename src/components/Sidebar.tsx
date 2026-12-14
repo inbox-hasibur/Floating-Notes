@@ -8,13 +8,11 @@ import { htmlToPlainText } from '@/lib/exporter';
 import { markdownToHtml } from '@/lib/markdownHelper';
 import { getNoteAccentHex } from '@/lib/noteColors';
 import {
-  connectTempWorkspace,
   createAndSyncNote,
   deleteAndSyncNote,
   refreshActiveCloudWorkspace,
   updateAndSyncNote,
 } from '@/lib/workspaceActions';
-import TempCountdown from './TempCountdown';
 import {
   Plus,
   Search,
@@ -29,7 +27,6 @@ import {
   RefreshCw,
   X,
   PictureInPicture2,
-  Clock,
   FileUp,
 } from 'lucide-react';
 
@@ -145,15 +142,7 @@ export default function Sidebar() {
   };
 
   const isCloudMode =
-    workspaceMode === 'temp' ||
-    workspaceMode === 'keyword' ||
-    workspaceMode === 'account' ||
-    status === 'authenticated';
-
-  const earliestExpiry = notes.reduce<number | null>((min, n) => {
-    if (!n.expiresAt) return min;
-    return min === null ? n.expiresAt : Math.min(min, n.expiresAt);
-  }, null);
+    workspaceMode === 'keyword' || workspaceMode === 'account' || status === 'authenticated';
 
   return (
     <>
@@ -170,7 +159,6 @@ export default function Sidebar() {
         }`}
         style={{ background: 'var(--bg-sidebar)', borderColor: 'var(--border)' }}
       >
-        {/* Brand Row */}
         <div
           className="px-3.5 py-3 flex items-center justify-between border-b shrink-0"
           style={{ borderColor: 'var(--border)' }}
@@ -217,7 +205,6 @@ export default function Sidebar() {
           </div>
         </div>
 
-        {/* Workspace Switcher & Primary Actions */}
         <div className="px-3 pt-3 pb-2 space-y-2 shrink-0">
           <button
             type="button"
@@ -227,13 +214,11 @@ export default function Sidebar() {
               background: 'var(--bg-alt)',
               border: '1px solid var(--border)',
             }}
-            title="Switch between Temp (6m), Keyword, Email, or Google workspace"
+            title="Switch between Guest, Keyword, Email, or Google workspace"
           >
             <div className="flex items-center gap-2 min-w-0">
               {status === 'authenticated' || workspaceMode === 'account' ? (
                 <ShieldCheck size={15} style={{ color: 'var(--success)' }} className="shrink-0" />
-              ) : workspaceMode === 'temp' ? (
-                <Clock size={15} style={{ color: 'var(--warn)' }} className="shrink-0" />
               ) : workspaceMode === 'keyword' ? (
                 <KeyRound size={15} style={{ color: 'var(--warn)' }} className="shrink-0" />
               ) : (
@@ -243,33 +228,25 @@ export default function Sidebar() {
                 <div className="text-xs font-semibold truncate" style={{ color: 'var(--text)' }}>
                   {status === 'authenticated'
                     ? session?.user?.name || session?.user?.email || 'Account'
-                    : workspaceMode === 'temp'
-                      ? 'Temporary IP Space'
-                      : workspaceMode === 'keyword'
-                        ? `Keyword: ${activeKeyword}`
-                        : 'Local Scratchpad'}
+                    : workspaceMode === 'keyword'
+                      ? `Keyword: ${activeKeyword}`
+                      : 'Quick Scratchpad'}
                 </div>
                 <div className="text-[10px] truncate" style={{ color: 'var(--text-muted)' }}>
                   {status === 'authenticated'
                     ? 'Private cloud sync'
-                    : workspaceMode === 'temp'
-                      ? 'Auto-deletes in 6 min'
-                      : workspaceMode === 'keyword'
-                        ? 'Everyday notes (no password)'
-                        : 'Temp 6m / Keyword / Sign In'}
+                    : workspaceMode === 'keyword'
+                      ? 'Everyday notes (no password)'
+                      : 'Sign in: Keyword / Email / Google'}
                 </div>
               </div>
             </div>
-            {workspaceMode === 'temp' && earliestExpiry ? (
-              <TempCountdown expiresAt={earliestExpiry} compact />
-            ) : (
-              <span
-                className="text-[10px] font-medium px-2 py-0.5 rounded-md shrink-0"
-                style={{ background: 'var(--bg-card)', color: 'var(--accent)', border: '1px solid var(--border)' }}
-              >
-                Switch
-              </span>
-            )}
+            <span
+              className="text-[10px] font-medium px-2 py-0.5 rounded-md shrink-0"
+              style={{ background: 'var(--bg-card)', color: 'var(--accent)', border: '1px solid var(--border)' }}
+            >
+              Access
+            </span>
           </button>
 
           <div className="flex items-center gap-1.5">
@@ -304,23 +281,6 @@ export default function Sidebar() {
             >
               <FileUp size={14} />
             </button>
-
-            {workspaceMode !== 'temp' && status !== 'authenticated' && (
-              <button
-                type="button"
-                onClick={() => void connectTempWorkspace(false, true)}
-                className="p-2 rounded-xl transition-colors cursor-pointer"
-                style={{
-                  background: 'var(--bg-alt)',
-                  border: '1px solid var(--border)',
-                  color: 'var(--warn)',
-                }}
-                title="Open 6-minute Temporary IP Note (no keyword needed)"
-                aria-label="Open 6-minute temporary note"
-              >
-                <Clock size={14} />
-              </button>
-            )}
 
             {isCloudMode && (
               <button
@@ -372,7 +332,6 @@ export default function Sidebar() {
           </div>
         </div>
 
-        {/* Notes List */}
         <div className="flex-1 overflow-y-auto px-2.5 py-1.5 space-y-1">
           {filteredNotes.length === 0 ? (
             <div className="text-center px-3 py-8">
@@ -516,21 +475,17 @@ export default function Sidebar() {
                         </span>
                       ))}
                     </div>
-                    {note.expiresAt ? (
-                      <TempCountdown expiresAt={note.expiresAt} compact />
-                    ) : (
-                      <span
-                        className="text-[10px] shrink-0 flex items-center gap-1"
-                        style={{ color: 'var(--text-muted)' }}
-                      >
-                        {isFloatingThis && (
-                          <span style={{ color: 'var(--accent)' }} title="Currently floating">
-                            ●
-                          </span>
-                        )}
-                        {formatRelativeTime(note.updatedAt)}
-                      </span>
-                    )}
+                    <span
+                      className="text-[10px] shrink-0 flex items-center gap-1"
+                      style={{ color: 'var(--text-muted)' }}
+                    >
+                      {isFloatingThis && (
+                        <span style={{ color: 'var(--accent)' }} title="Currently floating">
+                          ●
+                        </span>
+                      )}
+                      {formatRelativeTime(note.updatedAt)}
+                    </span>
                   </div>
                 </div>
               );
@@ -538,7 +493,6 @@ export default function Sidebar() {
           )}
         </div>
 
-        {/* Footer */}
         <div
           className="px-3.5 py-2.5 border-t flex items-center justify-between text-[11px] shrink-0"
           style={{ borderColor: 'var(--border)', color: 'var(--text-muted)' }}

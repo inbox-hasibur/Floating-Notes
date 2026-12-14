@@ -2,7 +2,7 @@ import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
 
 export type NoteColor = 'default' | 'blue' | 'emerald' | 'amber' | 'rose' | 'violet';
-export type WorkspaceMode = 'local' | 'temp' | 'keyword' | 'account';
+export type WorkspaceMode = 'local' | 'keyword' | 'account';
 export type SyncStatus = 'idle' | 'syncing' | 'synced' | 'error';
 
 export interface Note {
@@ -13,7 +13,6 @@ export interface Note {
   color: NoteColor;
   isPinned: boolean;
   updatedAt: number;
-  expiresAt?: number | null;
 }
 
 interface NoteState {
@@ -89,7 +88,6 @@ export const useNoteStore = create<NoteState>()(
           color: initial?.color || 'default',
           isPinned: Boolean(initial?.isPinned),
           updatedAt: initial?.updatedAt || now,
-          ...(initial?.expiresAt ? { expiresAt: initial.expiresAt } : {}),
         };
         set((state) => ({
           notes: [newNote, ...state.notes],

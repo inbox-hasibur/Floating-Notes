@@ -6,12 +6,12 @@ import { useNoteStore } from '@/store/useNoteStore';
 import {
   connectAccountWorkspace,
   connectKeywordWorkspace,
-  connectTempWorkspace,
+  hydrateGuestTempWorkspace,
 } from '@/lib/workspaceActions';
 
 /**
  * Keeps Zustand workspace state synchronized with NextAuth sessions,
- * persisted Keyword spaces, or IP-scoped 6-minute Temporary notes on load.
+ * persisted Keyword spaces, or background IP-backed guest notes on load.
  */
 export default function WorkspaceCoordinator() {
   const { status } = useSession();
@@ -44,10 +44,10 @@ export default function WorkspaceCoordinator() {
         if (hydratedRef.current === key) return;
         hydratedRef.current = key;
         void connectKeywordWorkspace(activeKeyword, false);
-      } else if (workspaceMode === 'temp') {
-        if (hydratedRef.current === 'temp') return;
-        hydratedRef.current = 'temp';
-        void connectTempWorkspace(false, false);
+      } else if (workspaceMode === 'local') {
+        if (hydratedRef.current === 'local') return;
+        hydratedRef.current = 'local';
+        void hydrateGuestTempWorkspace();
       }
     }
   }, [status, workspaceMode, activeKeyword]);

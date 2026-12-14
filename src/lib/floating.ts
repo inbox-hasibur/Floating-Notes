@@ -29,9 +29,6 @@ export interface SyncBroadcastMessage {
 
 const BROADCAST_CHANNEL_NAME = 'floatnote-sync';
 
-/**
- * Check if the browser supports the Document Picture-in-Picture API.
- */
 export function isDocumentPiPSupported(): boolean {
   return (
     typeof window !== 'undefined' &&
@@ -41,9 +38,6 @@ export function isDocumentPiPSupported(): boolean {
   );
 }
 
-/**
- * Detect narrow/touch viewports where desktop PiP/popups are unavailable or awkward.
- */
 export function isMobileViewport(): boolean {
   if (typeof window === 'undefined') return false;
   return (
@@ -52,9 +46,6 @@ export function isMobileViewport(): boolean {
   );
 }
 
-/**
- * Copy all stylesheets and theme classes from the host document into a Document PiP window.
- */
 function copyStylesToWindow(targetWin: Window): void {
   const srcDoc = document;
   const dstDoc = targetWin.document;
@@ -86,11 +77,10 @@ function copyStylesToWindow(targetWin: Window): void {
 }
 
 /**
- * Open a true OS-level Always-on-Top Document Picture-in-Picture window
- * and return its Window + mount container for React createPortal.
+ * Open a slim Always-on-Top Document Picture-in-Picture window.
  */
 export async function openDocumentPiPWindow(
-  config: FloatingWindowConfig = { width: 380, height: 320 }
+  config: FloatingWindowConfig = { width: 340, height: 240 }
 ): Promise<DocumentPiPResult | null> {
   if (!isDocumentPiPSupported()) return null;
 
@@ -98,7 +88,11 @@ export async function openDocumentPiPWindow(
     const dpip = (
       window as unknown as {
         documentPictureInPicture: {
-          requestWindow: (opts: { width: number; height: number }) => Promise<Window>;
+          requestWindow: (opts: {
+            width: number;
+            height: number;
+            disallowReturnToOpener?: boolean;
+          }) => Promise<Window>;
         };
       }
     ).documentPictureInPicture;
@@ -106,9 +100,10 @@ export async function openDocumentPiPWindow(
     const pipWindow = await dpip.requestWindow({
       width: config.width,
       height: config.height,
+      disallowReturnToOpener: true,
     });
 
-    pipWindow.document.title = 'FloatNote (Always on Top)';
+    pipWindow.document.title = 'FloatNote';
     copyStylesToWindow(pipWindow);
 
     pipWindow.document.body.style.margin = '0';
@@ -134,7 +129,7 @@ export async function openDocumentPiPWindow(
 export function openPopupWindow(
   noteId: string,
   noteTitle: string,
-  config: FloatingWindowConfig = { width: 380, height: 320 }
+  config: FloatingWindowConfig = { width: 340, height: 240 }
 ): Window | null {
   const { width, height } = config;
   const left = config.left ?? Math.max(20, Math.round(screen.width - width - 28));
@@ -167,9 +162,6 @@ export function closeFloatingWindow(win: Window | null): void {
   } catch {}
 }
 
-/**
- * Broadcast a note change across same-origin tabs/popups.
- */
 export function broadcastSyncEvent(message: SyncBroadcastMessage): void {
   if (typeof window === 'undefined' || !('BroadcastChannel' in window)) return;
   try {
@@ -179,9 +171,6 @@ export function broadcastSyncEvent(message: SyncBroadcastMessage): void {
   } catch {}
 }
 
-/**
- * Subscribe to cross-window note sync messages.
- */
 export function subscribeSyncEvents(
   handler: (message: SyncBroadcastMessage) => void
 ): () => void {

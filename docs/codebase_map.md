@@ -39,9 +39,9 @@ Floating-Notes/
     │   │   ├── notes/route.ts                 # Authenticated GET/POST/PUT/DELETE cloud notes CRUD via Mongoose Note model
     │   │   ├── register/route.ts              # POST email/password registration inserting bcrypt-hashed user into MongoDB `users`
     │   │   └── temp/
-    │   │       └── notes/route.ts             # GET/POST/PUT/DELETE IP-scoped 6-minute temporary notes (MongoDB TTL + in-memory fallback)
+    │   │       └── notes/route.ts             # Silent background IP-scoped temporary notes (6-min TTL in MongoDB or memory fallback)
     │   ├── floating/
-    │   │   └── page.tsx                       # Redesigned desktop popup fallback editor (/floating?noteId=...&title=...)
+    │   │   └── page.tsx                       # Desktop popup fallback editor (/floating?noteId=...&title=...)
     │   ├── favicon.ico                        # App & PWA favicon
     │   ├── globals.css                        # Tailwind v4 import, Light/Dark CSS tokens, .no-scrollbar, .ProseMirror (img, a, KaTeX)
     │   ├── layout.tsx                         # Root server layout: Geist fonts, katex.min.css, metadata, manifest, ThemeProvider -> AuthProvider
@@ -50,16 +50,15 @@ Floating-Notes/
     │
     ├── components/
     │   ├── AuthProvider.tsx                   # Client NextAuth <SessionProvider refetchInterval={300}> wrapper
-    │   ├── Editor.tsx                         # Main writing canvas: Rich / Raw MD toggle, Image/LaTeX/Export, scrollable toolbar, Temp strip
-    │   ├── FloatingDock.tsx                   # Adaptive Float/Dock button: Document PiP portal -> Popup fallback -> Mobile Mini-Pad
-    │   ├── FloatingMiniPad.tsx                # Redesigned mobile/fallback draggable, collapsible, corner-resizable floating card
-    │   ├── FloatingPiPContent.tsx             # Redesigned FIFA-style Document PiP card (2px accent, cycle arrows, minimal toggle, KaTeX/images)
+    │   ├── Editor.tsx                         # Main writing canvas: Rich / Raw MD toggle, Image/LaTeX/Export, live PiP sync, welcome screen
+    │   ├── FloatingDock.tsx                   # Dual floating trigger: Bezelless in-app "Card" toggle + OS Always-on-Top "Float" PiP/popup
+    │   ├── FloatingMiniPad.tsx                # 100% bezelless draggable, collapsible, corner-resizable in-viewport card (mobile & desktop)
+    │   ├── FloatingPiPContent.tsx             # Ultra-slim Document PiP portal (30px header, collapsible Aa toolbar, note cycling, 0ms sync)
     │   ├── FloatingToolbar.tsx                # Shared compact formatting toolbar across PiP, /floating popup, and FloatingMiniPad
-    │   ├── Sidebar.tsx                        # Responsive drawer/rail: workspace pill, New Note, .md import, Temp 6m button, live search
-    │   ├── TempCountdown.tsx                  # Live MM:SS countdown badge & automatic expiry pruning hook for temporary IP notes
+    │   ├── Sidebar.tsx                        # Responsive drawer/rail: Access switcher, New Note, .md import, live search, pin/rename/delete
     │   ├── ThemeProvider.tsx                  # Client next-themes provider (attribute="class", defaultTheme="dark", enableSystem=false)
-    │   ├── WorkspaceCoordinator.tsx           # Auto-hydrates Account, Keyword, or Temp workspace on mount / session changes
-    │   └── WorkspaceModal.tsx                 # 4-tab Access modal: Temp (6 min IP), Keyword (No Pass + advisory), Email Login/Register, Google OAuth
+    │   ├── WorkspaceCoordinator.tsx           # Hydrates Account, Keyword, or background IP guest notes on mount / session changes
+    │   └── WorkspaceModal.tsx                 # 3-tab Access modal: Keyword (No Password + privacy advisory), Email Login/Register, Google OAuth
     │
     ├── lib/
     │   ├── auth.ts                            # Server getAuthOptions(), isGoogleAuthEnabled(), resolveAuthSecret()
@@ -69,17 +68,17 @@ Floating-Notes/
     │   │   └── mongodbClient.ts               # Cached MongoClient promise helper getClientPromise() for adapter & raw auth queries
     │   ├── editorExtensions.ts                # Shared createNoteExtensions(), handleRichPaste(), handleRichDrop() (images + Markdown + LaTeX)
     │   ├── exporter.ts                        # htmlToMarkdown(), htmlToPlainText(), wrapHtml(), exportAsMarkdown/PlainText/Html (image & LaTeX aware)
-    │   ├── floating.ts                        # Document PiP launcher (with <base> font/CSS cloning), popup fallback, BroadcastChannel sync
+    │   ├── floating.ts                        # Document PiP launcher (disallowReturnToOpener + <base> CSS/font cloning), popup fallback, BroadcastChannel
     │   ├── imageHelper.ts                     # extractImageFiles() & client canvas image compressor fileToCompressedDataUrl()
     │   ├── keyword.ts                         # Isomorphic keyword normalization, validation, strength scoring & random generator
     │   ├── keyword-server.ts                  # Server SHA-256 keyword hashing & request cookie/header extractor
     │   ├── markdownHelper.ts                  # looksLikeMarkdown() & markdownToHtml() supporting code blocks, images, links & LaTeX
     │   ├── mathExtension.tsx                  # Custom TipTap InlineMath ($...$) and BlockMath ($$...$$) nodes with click-to-edit KaTeX views
-    │   ├── migrate.ts                         # Client cloud REST wrappers for Account (/api/notes), Keyword (/api/keyword/*), & Temp (/api/temp/notes)
-    │   ├── note-mapper.ts                     # Shared server note serializer (incl. expiresAt), ObjectId validator & partial patch builder
+    │   ├── migrate.ts                         # Client cloud REST wrappers for Account (/api/notes), Keyword (/api/keyword/*), & Guest Temp (/api/temp/notes)
+    │   ├── note-mapper.ts                     # Shared server note serializer, ObjectId validator & partial patch builder
     │   ├── noteColors.ts                      # Shared 6-color note accent palette & hex lookup helper
     │   ├── temp-server.ts                     # Client IP extraction, SHA-256 hashing, 6-min TTL constants & in-memory fallback store
-    │   └── workspaceActions.ts                # Unified imperative store+cloud actions (create, debounced save, delete, connect, prune, wipe)
+    │   └── workspaceActions.ts                # Unified imperative store+cloud actions (0ms Zustand updates + debounced remote sync + guest merge)
     │
     ├── models/
     │   ├── Note.ts                            # Mongoose Note schema (ownerType: user|keyword|temp, userId, keywordHash, ipHash, expiresAt TTL)
@@ -100,7 +99,7 @@ Floating-Notes/
 |---|---|
 | **Framework & UI** | Next.js `16.2.9` (App Router), React `19.2.4`, TypeScript `^5`, Tailwind CSS `^4` (`@tailwindcss/postcss`), `lucide-react` `^1.21.0`, `next-themes` `^0.4.6` |
 | **Editor, Images & Math** | TipTap `^3.27.1` (`@tiptap/react`, `StarterKit`, `Placeholder`, `Underline`, `@tiptap/extension-image`), custom `InlineMath`/`BlockMath` (`src/lib/mathExtension.tsx`), `katex` `^0.16.21` |
-| **State & Sync** | Zustand `^5.0.14` (`persist` with `partialize` -> `'floating-notes-storage'`), `BroadcastChannel` (`'floatnote-sync'`), debounced `900ms` cloud `PUT`/`POST` |
+| **State & Sync** | Zustand `^5.0.14` (`persist` with `partialize` -> `'floating-notes-storage'`), `BroadcastChannel` (`'floatnote-sync'`), 0ms store + `800ms` debounced server sync |
 | **Auth & DB** | `next-auth` `^4.24.14`, `@auth/mongodb-adapter` `^3.11.2`, `bcryptjs` `^3.0.3`, `mongodb` `^6.10.0`, `mongoose` `^9.7.2` + `temp-server.ts` memory fallback |
 | **Env Vars** | `MONGODB_URI`, `NEXTAUTH_SECRET`, `NEXTAUTH_URL`, optional `GOOGLE_ID` & `GOOGLE_SECRET` (see `.env.example`) |
 | **Verification** | `npm.cmd test` (`node --test src/lib/core.test.ts`), `npx.cmd tsc --noEmit`, `npm.cmd run lint`, `npm.cmd run build` |
@@ -109,29 +108,29 @@ Floating-Notes/
 
 ## 3. Visual Architecture & Dependency Graphs
 
-### 3.1 Full-Stack Architecture & Workspace Isolation
+### 3.1 Full-Stack Architecture & Live Sync Flow
 
 ```mermaid
 flowchart TD
     BrowserMain["Main Workspace (src/app/page.tsx)"]
-    PiPWindow["Document PiP Window\n(createPortal -> FloatingPiPContent)"]
+    PiPWindow["Slim Document PiP Window\n(createPortal -> FloatingPiPContent)"]
+    BezellessCard["Bezelless Floating Card\n(FloatingMiniPad.tsx)"]
     PopupWindow["Desktop Popup Fallback\n(/floating -> src/app/floating/page.tsx)"]
-    MobileOverlay["Mobile Mini-Pad\n(FloatingMiniPad.tsx)"]
     LocalStore["localStorage\nkey: 'floating-notes-storage'"]
     BChannel["BroadcastChannel\n'floatnote-sync'"]
 
     subgraph ClientCore["Client State, Extensions & Actions"]
-        Store["useNoteStore\n(src/store/useNoteStore.ts)"]
-        Actions["workspaceActions.ts"]
+        Store["useNoteStore\n(0ms in-memory updates)"]
+        Actions["workspaceActions.ts\n(0ms local + 800ms remote debounce)"]
         EditorExt["editorExtensions.ts\n(Image + Markdown + KaTeX)"]
         Migrate["src/lib/migrate.ts"]
         FloatLib["src/lib/floating.ts"]
         Exporter["src/lib/exporter.ts"]
     end
 
-    subgraph TempApi["Temporary 6-Min IP API"]
+    subgraph GuestApi["Default Guest Mode (Reload & Tab Resilience)"]
         TempNotes["/api/temp/notes\nGET, POST, PUT, DELETE"]
-        TempLib["src/lib/temp-server.ts\nIP SHA-256 + Memory Fallback"]
+        TempLib["src/lib/temp-server.ts\nIP SHA-256 (6-min TTL) + Memory Fallback"]
     end
 
     subgraph KeywordApi["Keyword Space API (No Password)"]
@@ -156,24 +155,23 @@ flowchart TD
         MongoDB[("MongoDB\nusers & notes")]
     end
 
-    BrowserMain --> Store
-    BrowserMain --> Actions
-    BrowserMain --> EditorExt
-    BrowserMain --> Exporter
-    BrowserMain --> FloatLib
-    FloatLib --> PiPWindow
-    FloatLib --> PopupWindow
-    BrowserMain --> MobileOverlay
-
-    PiPWindow --> Actions
-    PiPWindow --> EditorExt
-    MobileOverlay --> Actions
-    MobileOverlay --> EditorExt
+    BrowserMain <--> Store
+    PiPWindow <--> Store
+    BezellessCard <--> Store
     PopupWindow <--> LocalStore
     PopupWindow <--> BChannel
     BrowserMain <--> BChannel
     Store <--> LocalStore
 
+    BrowserMain --> EditorExt
+    PiPWindow --> EditorExt
+    BezellessCard --> EditorExt
+    BrowserMain --> Exporter
+    BrowserMain --> FloatLib
+    FloatLib --> PiPWindow
+    FloatLib --> PopupWindow
+
+    Actions --> Store
     Actions --> Migrate
     Migrate --> TempNotes
     Migrate --> KwSession
@@ -204,24 +202,6 @@ flowchart TD
     NoteModel -. "ref: User" .-> UserModel
 ```
 
-### 3.2 Shared Floating & Editor Extension Wiring
-
-```mermaid
-flowchart LR
-    EditorExt["editorExtensions.ts"] --> ImageHelp["imageHelper.ts\n(canvas compression)"]
-    EditorExt --> MdHelp["markdownHelper.ts\n(looksLikeMarkdown, markdownToHtml)"]
-    EditorExt --> MathExt["mathExtension.tsx\n(InlineMath & BlockMath + KaTeX)"]
-
-    Editor["Editor.tsx"] --> EditorExt
-    PiP["FloatingPiPContent.tsx"] --> EditorExt
-    Popup["floating/page.tsx"] --> EditorExt
-    Mini["FloatingMiniPad.tsx"] --> EditorExt
-
-    SharedBar["FloatingToolbar.tsx"] --> PiP
-    SharedBar --> Popup
-    SharedBar --> Mini
-```
-
 ---
 
 ## 4. Module & File-to-File Dependency Matrix
@@ -234,19 +214,18 @@ flowchart LR
 | `src/app/page.tsx` | `WorkspaceCoordinator`, `Sidebar`, `Editor`, `WorkspaceModal`, `FloatingMiniPad` | None (Server Component) | `/` route |
 | `src/components/WorkspaceCoordinator.tsx` | `useNoteStore`, `workspaceActions` | `next-auth/react` (`useSession`), `sessionStorage` | `src/app/page.tsx` |
 | `src/components/WorkspaceModal.tsx` | `useNoteStore`, `keyword`, `workspaceActions` | `next-auth/react`, `fetch('/api/register')` | `src/app/page.tsx` |
-| `src/components/Sidebar.tsx` | `useNoteStore`, `exporter`, `markdownHelper`, `noteColors`, `workspaceActions`, `TempCountdown` | `next-auth/react`, `next-themes`, `File.text()` | `src/app/page.tsx` |
-| `src/components/Editor.tsx` | `useNoteStore`, `noteColors`, `exporter`, `imageHelper`, `markdownHelper`, `editorExtensions`, `floating`, `workspaceActions`, `FloatingDock`, `TempCountdown` | `@tiptap/react`, `navigator.clipboard` | `src/app/page.tsx` |
+| `src/components/Sidebar.tsx` | `useNoteStore`, `exporter`, `markdownHelper`, `noteColors`, `workspaceActions` | `next-auth/react`, `next-themes`, `File.text()` | `src/app/page.tsx` |
+| `src/components/Editor.tsx` | `useNoteStore`, `noteColors`, `exporter`, `imageHelper`, `markdownHelper`, `editorExtensions`, `floating`, `workspaceActions`, `FloatingDock` | `@tiptap/react`, `navigator.clipboard`, `document.hasFocus()` | `src/app/page.tsx` |
 | `src/components/FloatingDock.tsx` | `useNoteStore`, `floating`, `FloatingPiPContent` | `react-dom` (`createPortal`), `useSyncExternalStore` | `src/components/Editor.tsx` |
-| `src/components/FloatingPiPContent.tsx` | `useNoteStore`, `editorExtensions`, `exporter`, `imageHelper`, `noteColors`, `workspaceActions`, `FloatingToolbar`, `TempCountdown` | `@tiptap/react`, `pipWindow.navigator.clipboard` | `FloatingDock.tsx` |
-| `src/components/FloatingMiniPad.tsx` | `useNoteStore`, `editorExtensions`, `noteColors`, `workspaceActions`, `FloatingToolbar`, `TempCountdown` | `@tiptap/react`, `PointerEvent` drag/resize | `src/app/page.tsx` |
+| `src/components/FloatingPiPContent.tsx` | `useNoteStore`, `editorExtensions`, `exporter`, `imageHelper`, `noteColors`, `workspaceActions`, `FloatingToolbar` | `@tiptap/react`, `pipWindow.document.hasFocus()` | `FloatingDock.tsx` |
+| `src/components/FloatingMiniPad.tsx` | `useNoteStore`, `editorExtensions`, `exporter`, `imageHelper`, `noteColors`, `workspaceActions`, `FloatingToolbar` | `@tiptap/react`, `PointerEvent` drag/resize | `src/app/page.tsx` |
 | `src/components/FloatingToolbar.tsx` | None | `@tiptap/react`, `lucide-react` | `FloatingPiPContent`, `floating/page`, `FloatingMiniPad` |
-| `src/components/TempCountdown.tsx` | `workspaceActions` | `setInterval` 1s ticker | `Sidebar`, `Editor`, `FloatingPiPContent`, `FloatingMiniPad`, `floating/page` |
-| `src/app/floating/page.tsx` | `floating`, `editorExtensions`, `exporter`, `imageHelper`, `migrate`, `noteColors`, `FloatingToolbar`, `TempCountdown` | `@tiptap/react`, `localStorage`, `BroadcastChannel`, `window.focus` | `/floating` popup window |
+| `src/app/floating/page.tsx` | `floating`, `editorExtensions`, `exporter`, `imageHelper`, `migrate`, `noteColors`, `FloatingToolbar` | `@tiptap/react`, `localStorage`, `BroadcastChannel`, `document.hasFocus()` | `/floating` popup window |
 | `src/lib/editorExtensions.ts` | `mathExtension`, `imageHelper`, `markdownHelper` | `@tiptap/starter-kit`, `placeholder`, `underline`, `image` | `Editor`, `FloatingPiPContent`, `FloatingMiniPad`, `floating/page` |
 | `src/lib/mathExtension.tsx` | None | `@tiptap/core`, `@tiptap/react`, `katex` | `editorExtensions.ts` |
-| `src/lib/imageHelper.ts` | None | `FileReader`, `HTMLCanvasElement`, `Image` | `editorExtensions.ts`, `Editor`, `FloatingPiPContent`, `floating/page` |
+| `src/lib/imageHelper.ts` | None | `FileReader`, `HTMLCanvasElement`, `Image` | `editorExtensions.ts`, `Editor`, `FloatingPiPContent`, `FloatingMiniPad`, `floating/page` |
 | `src/lib/markdownHelper.ts` | None | Pure regex/parser helpers | `editorExtensions.ts`, `Editor`, `Sidebar`, `core.test.ts` |
-| `src/lib/exporter.ts` | None | `Blob`, `URL.createObjectURL`, `document.createElement` | `Editor`, `Sidebar`, `FloatingPiPContent`, `floating/page`, `core.test.ts` |
+| `src/lib/exporter.ts` | None | `Blob`, `URL.createObjectURL`, `document.createElement` | `Editor`, `Sidebar`, `FloatingPiPContent`, `FloatingMiniPad`, `floating/page`, `core.test.ts` |
 
 ### 4.2 Backend APIs, Database & Models
 
@@ -271,66 +250,56 @@ flowchart LR
 
 ## 5. Module & Code-Level Logic Breakdown
 
-### 5.1 State & Sync Layer (`useNoteStore.ts`, `workspaceActions.ts`, `migrate.ts`)
-- **`Note` Interface (`src/store/useNoteStore.ts`):**
-  `{ id: string; title: string; content: string; tags: string[]; color: NoteColor; isPinned: boolean; updatedAt: number; expiresAt?: number | null }`
-  where `WorkspaceMode` is `'local' | 'temp' | 'keyword' | 'account'`.
-- **Persisted State (`partialize`):** Saves `notes`, `activeNoteId`, `searchQuery`, `workspaceMode`, and `activeKeyword` to `localStorage['floating-notes-storage']`.
-- **`isSyncedCloudId(id)`:** Matches 24-char MongoDB ObjectIds OR `tmp-...` memory-store IDs.
+### 5.1 State, Live Sync & Guest IP Persistence (`useNoteStore.ts`, `workspaceActions.ts`, `WorkspaceCoordinator.tsx`)
+- **`WorkspaceMode`:** `'local' | 'keyword' | 'account'` (`local` is the seamless default guest mode).
 - **`workspaceActions.ts`:**
-  - `connectTempWorkspace(mergeLocal, autoCreateIfEmpty)`: Clears keyword cookie, calls `/api/temp/notes` (auto-creating a `"Temporary Note (6 min)"` if empty), sets `workspaceMode: 'temp'`.
-  - `pruneExpiredTempNotes()`: Filters out notes where `expiresAt <= Date.now()` when `workspaceMode === 'temp'`.
-  - `wipeTempWorkspace()`: Calls `DELETE /api/temp/notes?all=true` and resets to clean local scratchpad.
-  - `connectKeywordWorkspace`, `connectAccountWorkspace`, `createAndSyncNote`, `updateAndSyncNote`, `deleteAndSyncNote`, `refreshActiveCloudWorkspace`: Unified across `'temp'`, `'keyword'`, and `'account'`.
+  - `getSyncTarget()`: returns `'account'` when signed in, `'keyword'` when keyword active, or `'temp'` (`/api/temp/notes`) silently when in guest `'local'` mode.
+  - `updateAndSyncNote(id, updates, immediate = false)`: calls `store.updateNote(id, updates)` at **0ms** so floating windows and main editor reflect changes immediately, while debouncing remote `PUT`/`POST` (`800ms`). If a guest temp server record expired after 6 minutes, recreates it silently on the next edit so local edits are never lost.
+  - `hydrateGuestTempWorkspace()`: runs on initial load when in `'local'` guest mode (`WorkspaceCoordinator.tsx`), merging non-expired `/api/temp/notes` entries by `id` (keeping newer `updatedAt`) with `localStorage` so notes survive reloads and cross-tab switches.
+  - `connectKeywordWorkspace` & `connectAccountWorkspace`: switch into Keyword or Email/Google modes, optionally bulk-pushing existing guest notes.
 
-### 5.2 IP-Scoped 6-Minute Temporary Notes (`temp-server.ts`, `/api/temp/notes`, `TempCountdown.tsx`)
+### 5.2 IP-Scoped Server Temp Store (`temp-server.ts`, `/api/temp/notes`)
 - **`TEMP_NOTE_TTL_MS`:** `360000` (6 minutes).
-- **`extractClientIp(request)`:** Reads `x-forwarded-for` (first entry), `x-real-ip`, `cf-connecting-ip`, normalizes `::ffff:` / `::1` -> `'127.0.0.1'`.
-- **`hashClientIp(ip)`:** SHA-256 of `floatnote:temp-ip:v1:${ip}`.
-- **Storage Routing in `/api/temp/notes`:**
-  - When `process.env.MONGODB_URI` is present: persists in `notes` collection with `ownerType: 'temp'`, `ipHash`, `expiresAt`, actively deletes expired docs before returning active ones (`expiresAt: { $gt: now }`), and relies on MongoDB's `{ expiresAt: 1 }, { expireAfterSeconds: 0 }` TTL index.
-  - When `MONGODB_URI` is unset: stores in `globalThis.__floatnoteTempStore` (`Map<ipHash, TempMemoryNote[]>`) with eager expiration filtering on every read/write/delete.
-- **`TempCountdown.tsx`:** Updates every 1s to show `MM:SS` (amber normally, red under 60s) and triggers `pruneExpiredTempNotes()` at `00:00`.
+- **`extractClientIp(request)` & `hashClientIp(ip)`:** Reads `x-forwarded-for` / `x-real-ip` / `cf-connecting-ip`, normalizes localhost IPv6, hashes with SHA-256.
+- **Storage Routing:** Uses MongoDB `Note` (`ownerType: 'temp'`, `ipHash`, `expiresAt` TTL index) when `MONGODB_URI` is set, or `globalThis.__floatnoteTempStore` in-memory map when unset locally.
 
 ### 5.3 Advanced Editor: Images, Markdown & LaTeX (`imageHelper.ts`, `markdownHelper.ts`, `mathExtension.tsx`, `editorExtensions.ts`)
-- **`src/lib/imageHelper.ts`:** `extractImageFiles()` pulls pasted/dropped images; `fileToCompressedDataUrl()` preserves small files (`<= 140 KB`) and scales larger images (`> 1200px` max width) to WebP/JPEG via `<canvas>`.
-- **`src/lib/markdownHelper.ts`:** `looksLikeMarkdown()` detects headings, lists, blockquotes, fenced code, bold, links/images, and `$$math$$`; `markdownToHtml()` converts Markdown (including `$inline$` and `$$block$$` math and `![alt](src)`) into TipTap HTML while safely escaping raw HTML characters.
-- **`src/lib/mathExtension.tsx`:**
-  - `InlineMath`: `<span data-math="inline" data-latex="...">` with `$...$` `InputRule` and click-to-edit inline input rendering via `katex.renderToString(..., { displayMode: false, throwOnError: false })`.
-  - `BlockMath`: `<div data-math="block" data-latex="...">` with `$$...$$` `InputRule` and click-to-edit multiline LaTeX textarea (`Ctrl+Enter` or blur renders via KaTeX `displayMode: true`).
-- **`src/lib/editorExtensions.ts`:** Exports `createNoteExtensions()`, `handleRichPaste()` (handles clipboard screenshots AND pasted `.md` text), and `handleRichDrop()` (handles dropped images AND dropped `.md`/`.txt` files).
-- **`src/lib/exporter.ts`:** Bidirectional Markdown serialization (`htmlToMarkdown` restores `$latex$`, `$$latex$$`, and `![alt](src)`), plain-text extraction (`htmlToPlainText`), and styled HTML wrapper (`wrapHtml`).
+- **`imageHelper.ts`:** `extractImageFiles()` + `fileToCompressedDataUrl()` (canvas WebP/JPEG compression above 140 KB, max width 1200px).
+- **`markdownHelper.ts`:** `looksLikeMarkdown()` + `markdownToHtml()` (headings, lists, code blocks, images, links, `$inline$` & `$$block$$` math).
+- **`mathExtension.tsx`:** `InlineMath` (`$...$` InputRule) and `BlockMath` (`$$...$$` InputRule) rendered with `katex.renderToString` and click-to-edit NodeViews.
+- **`editorExtensions.ts`:** `createNoteExtensions()`, `handleRichPaste()` (clipboard screenshots + Markdown text), `handleRichDrop()` (dropped images + `.md`/`.txt` files).
+- **`exporter.ts`:** `htmlToMarkdown()`, `htmlToPlainText()`, `wrapHtml()`, preserving images and LaTeX syntax cleanly.
 
-### 5.4 Redesigned Floating Views (`FloatingToolbar.tsx`, `FloatingPiPContent.tsx`, `floating/page.tsx`, `FloatingMiniPad.tsx`)
-- **`src/lib/floating.ts`:** `copyStylesToWindow()` injects `<base href="${window.location.origin}/">` into the Document PiP `<head>` before cloning CSS rules/links so KaTeX fonts (`/_next/static/media/...`) and CSS variables render identically inside `about:blank` PiP windows.
-- **`FloatingPiPContent.tsx` & `floating/page.tsx`:** Feature a `2.5px` note color top bar, `ON TOP` / `PINNED` pill, Prev/Next note cycling (`FloatingPiPContent`), inline editable title, collapsible `FloatingToolbar` toggle (`SlidersHorizontal`), Copy Markdown button, Image + LaTeX support, word counter, and `TempCountdown`.
-- **`FloatingMiniPad.tsx`:** Mobile/popup-blocked draggable (`PointerEvent`) & corner-resizable overlay with matching `2.5px` accent bar, `TempCountdown`, collapse toggle, and collapsible `FloatingToolbar`.
+### 5.4 Live-Synced Floating Surfaces (`floating.ts`, `FloatingDock.tsx`, `FloatingPiPContent.tsx`, `FloatingMiniPad.tsx`, `floating/page.tsx`)
+- **`FloatingDock.tsx`:** Provides two controls on desktop: **`Card`** (toggles 100% bezelless in-app `FloatingMiniPad`) and **`Float`** (opens Document PiP `340x240` with `disallowReturnToOpener: true`, falling back to `/floating` popup or `FloatingMiniPad` on mobile).
+- **Zero-Loop Real-Time Sync:**
+  - `Editor.tsx` scopes focus checks via `document.hasFocus() && mainEditorWrapRef.current?.contains(document.activeElement)` and updates TipTap via `editor.commands.setContent(..., { emitUpdate: false })`.
+  - `FloatingPiPContent.tsx` checks `pipWindow.document.hasFocus() && pipWindow.document.activeElement?.closest('.ProseMirror')` with `{ emitUpdate: false }`.
+  - `FloatingMiniPad.tsx` checks `padWrapperRef.current?.contains(document.activeElement)` with `{ emitUpdate: false }`.
+  - `FloatingPiPContent.tsx`, `FloatingMiniPad.tsx`, and `/floating/page.tsx` default to a slim 30px header with collapsed-by-default `Aa` formatting bar (`FloatingToolbar.tsx`).
 
-### 5.5 Auth, Keyword & Account APIs (`auth.ts`, `/api/keyword/*`, `/api/notes`, `/api/register`)
-- **`src/lib/auth.ts`:** `resolveAuthSecret()` returns `NEXTAUTH_SECRET` / `AUTH_SECRET` or generates an ephemeral per-process CSPRNG secret (`crypto.randomBytes(32)`) if unset locally so `/api/auth/*` and `/api/notes` return clean `200`/`401` instead of HTTP `500 NO_SECRET`.
-- **`/api/keyword/*` & `/api/notes`:** Isolated by `ownerType` (`'keyword'` via `keywordHash` vs user notes via `session.user.id` and `ownerType: { $ne: 'keyword' }`).
+### 5.5 Auth & Keyword APIs (`auth.ts`, `/api/keyword/*`, `/api/notes`, `/api/register`)
+- **`src/lib/auth.ts`:** `resolveAuthSecret()` returns `NEXTAUTH_SECRET` / `AUTH_SECRET` or an ephemeral CSPRNG secret when unset locally so `/api/auth/*` and `/api/notes` return clean `200`/`401` instead of `500`.
 
 ---
 
 ## 6. End-to-End Execution Flows
 
-### 6.1 6-Minute Temporary IP Note Flow
+### 6.1 Seamless Guest Note Across Reloads & Tabs
 ```text
-User clicks "Temp 6m Note" (Welcome / Sidebar / WorkspaceModal)
-  └─> connectTempWorkspace() -> GET /api/temp/notes
-        ├─> Server extracts & hashes client IP (extractClientIp -> hashClientIp)
-        ├─> Purges expired docs (expiresAt <= now) in MongoDB or temp-server memory
-        └─> Auto-creates initial 6-min note if empty -> returns notes + expiresAt
-              └─> TempCountdown ticks every 1s; at 00:00 pruneExpiredTempNotes() removes expired notes
+User lands without logging in -> clicks "New Note" -> types immediately
+  ├─> 0ms: Zustand updates in-memory + persists to localStorage['floating-notes-storage']
+  └─> 800ms debounce: POST/PUT /api/temp/notes stores IP-hashed 6-min backup
+        └─> Page reload or new tab -> WorkspaceCoordinator calls hydrateGuestTempWorkspace()
+              └─> Merges active IP server notes + localStorage by id/updatedAt
 ```
 
-### 6.2 Image Paste, Markdown & LaTeX Flow
+### 6.2 Real-Time Floating <-> Main Editor Sync
 ```text
-User pastes screenshot / Markdown or types $...$ / $$...$$ inside Editor or Floating window
-  ├─> Image file in clipboard -> fileToCompressedDataUrl() -> editor.setImage({ src })
-  ├─> Plain Markdown text -> looksLikeMarkdown() -> markdownToHtml() -> editor.insertContent()
-  ├─> $latex$ or $$latex$$ -> InlineMath / BlockMath InputRule -> KaTeX NodeView render
-  └─> MD toggle button -> htmlToMarkdown() <-> markdownToHtml() -> updateAndSyncNote()
+User types in Document PiP (FloatingPiPContent) or Bezelless Card (FloatingMiniPad)
+  └─> onUpdate -> updateAndSyncNote() updates Zustand at 0ms
+        └─> Main Editor sees !isActivelyFocusedHere -> editor.commands.setContent(html, { emitUpdate: false })
+              └─> Main note & Sidebar snippet update immediately character-for-character
 ```
 
 ---
@@ -338,17 +307,16 @@ User pastes screenshot / Markdown or types $...$ / $$...$$ inside Editor or Floa
 ## 7. Known Edge Cases & Quick Extension Guide
 
 ### 7.1 Edge Cases to Keep in Mind
-- **Temporary IP scope on shared networks:** Users behind the same public NAT/Wi-Fi share the same public IP hash for 6 minutes; UI warnings advise against storing sensitive secrets in Temporary or Keyword spaces.
-- **Image payload size:** `fileToCompressedDataUrl()` compresses images > 140 KB via `<canvas>` to WebP/JPEG (`maxWidth: 1200`), keeping `localStorage` (~5 MB quota) and MongoDB document limits safe. Very large pastes of many high-res photos in `localStorage`-only mode should periodically move to an account or be trimmed.
-- **Google OAuth requires env vars:** `WorkspaceModal` checks `getProviders()` and disables Google login gracefully if `GOOGLE_ID`/`GOOGLE_SECRET` are unset.
-- **Next.js SSR safety:** All `useEditor` calls set `immediatelyRender: false`, and theme/PiP detection uses `useSyncExternalStore`.
+- **Browser Native Origin Bar in Document PiP:** Chromium browsers always display a thin OS origin strip (e.g. `localhost:3000`) at the top of `documentPictureInPicture` windows for anti-phishing security; `disallowReturnToOpener: true` removes the extra return button, and desktop users can use the **`Card`** button for a 100% bezelless in-app floating note.
+- **Image payload size:** `fileToCompressedDataUrl()` compresses images > 140 KB via `<canvas>` to WebP/JPEG (`maxWidth: 1200`), keeping `localStorage` and MongoDB document sizes compact.
+- **Google OAuth requires env vars:** `WorkspaceModal` checks `getProviders()` and informs the user if `GOOGLE_ID`/`GOOGLE_SECRET` are unset.
 
 ### 7.2 Where to Implement Future Changes
 
 | Target Feature | Exact File(s) to Update |
 |---|---|
-| Adjust 6-minute TTL duration | Update `TEMP_NOTE_TTL_MS` in `src/lib/temp-server.ts` (shared by both MongoDB and memory fallback). |
-| Add new TipTap extension or formatting button | Add extension to `createNoteExtensions()` in `src/lib/editorExtensions.ts`, wire buttons in `Editor.tsx` (`EditorToolbar`) and `FloatingToolbar.tsx`. |
-| Adjust image compression dimensions/quality | Update `MAX_INLINE_BYTES`, `MAX_DIMENSION`, or quality in `src/lib/imageHelper.ts`. |
-| Customize Markdown or LaTeX syntax | Update `markdownToHtml()` / `looksLikeMarkdown()` in `src/lib/markdownHelper.ts`, `htmlToMarkdown()` in `src/lib/exporter.ts`, or input rules in `src/lib/mathExtension.tsx`. |
-| Customize floating widget UI or PiP behavior | `src/lib/floating.ts`, `src/components/FloatingDock.tsx`, `src/components/FloatingPiPContent.tsx`, `src/app/floating/page.tsx`, `src/components/FloatingMiniPad.tsx`. |
+| Adjust IP temporary backup TTL | Update `TEMP_NOTE_TTL_MS` in `src/lib/temp-server.ts`. |
+| Add TipTap extension or toolbar button | `src/lib/editorExtensions.ts`, `src/components/Editor.tsx`, `src/components/FloatingToolbar.tsx`. |
+| Adjust image compression settings | `src/lib/imageHelper.ts`. |
+| Customize Markdown or LaTeX syntax | `src/lib/markdownHelper.ts`, `src/lib/exporter.ts`, `src/lib/mathExtension.tsx`. |
+| Customize PiP or Bezelless Card layout | `src/lib/floating.ts`, `src/components/FloatingDock.tsx`, `src/components/FloatingPiPContent.tsx`, `src/components/FloatingMiniPad.tsx`, `src/app/floating/page.tsx`. |

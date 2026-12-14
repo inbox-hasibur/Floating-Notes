@@ -11,7 +11,7 @@ import {
   openPopupWindow,
 } from '@/lib/floating';
 import FloatingPiPContent from './FloatingPiPContent';
-import { ExternalLink, Minimize2, PictureInPicture2 } from 'lucide-react';
+import { ExternalLink, Layers, Minimize2, PictureInPicture2 } from 'lucide-react';
 
 export default function FloatingDock() {
   const {
@@ -34,7 +34,6 @@ export default function FloatingDock() {
     () => false
   );
 
-  // Poll popup closed state when using /floating fallback window
   useEffect(() => {
     const timer = setInterval(() => {
       if (popupRef.current?.closed) {
@@ -45,7 +44,6 @@ export default function FloatingDock() {
     return () => clearInterval(timer);
   }, [setFloatingWindowOpen]);
 
-  // Close PiP cleanly on pagehide
   useEffect(() => {
     if (!pipSession) return;
     const handleClose = () => {
@@ -76,22 +74,20 @@ export default function FloatingDock() {
     const activeNote = notes.find((n) => n.id === activeNoteId);
     const title = activeNote?.title || 'Note';
 
-    // Mobile & small touch screens: open draggable/resizable in-viewport mini pad
     if (isMobileViewport()) {
       setMobileFloatingOpen(!mobileFloatingOpen);
       return;
     }
 
-    // Close any prior floating window before opening a fresh one
     closeFloatingWindow(popupRef.current);
     if (pipSession) {
       closeFloatingWindow(pipSession.win);
       setPipSession(null);
     }
+    setMobileFloatingOpen(false);
 
-    // Primary desktop path: true OS-level Always-on-Top Document Picture-in-Picture
     if (pipSupported) {
-      const pip = await openDocumentPiPWindow({ width: 380, height: 340 });
+      const pip = await openDocumentPiPWindow({ width: 340, height: 240 });
       if (pip) {
         setPipSession({ win: pip.pipWindow, container: pip.container });
         setFloatingWindowOpen(true);
@@ -99,13 +95,11 @@ export default function FloatingDock() {
       }
     }
 
-    // Fallback path: browser popup window (/floating)
-    const popup = openPopupWindow(activeNoteId, title, { width: 380, height: 340 });
+    const popup = openPopupWindow(activeNoteId, title, { width: 340, height: 240 });
     if (popup) {
       popupRef.current = popup;
       setFloatingWindowOpen(true);
     } else {
-      // If browser blocked popups, fall back to in-page draggable mini pad
       setMobileFloatingOpen(true);
     }
   }, [
@@ -118,18 +112,56 @@ export default function FloatingDock() {
     setMobileFloatingOpen,
   ]);
 
+  const handleToggleBezellessCard = useCallback(() => {
+    if (pipSession) {
+      closeFloatingWindow(pipSession.win);
+      setPipSession(null);
+      setFloatingWindowOpen(false);
+    }
+    if (popupRef.current) {
+      closeFloatingWindow(popupRef.current);
+      popupRef.current = null;
+      setFloatingWindowOpen(false);
+    }
+    setMobileFloatingOpen(!mobileFloatingOpen);
+  }, [pipSession, mobileFloatingOpen, setFloatingWindowOpen, setMobileFloatingOpen]);
+
   if (!activeNoteId) return null;
 
-  const isCurrentlyFloating = Boolean(pipSession) || floatingWindowOpen || mobileFloatingOpen;
+  const isExternalFloating = Boolean(pipSession) || floatingWindowOpen;
 
   return (
-    <>
+    <div className="flex items-center gap-1 shrink-0">
       <button
         type="button"
-        onClick={isCurrentlyFloating ? handleDock : handleFloat}
+        onClick={handleToggleBezellessCard}
+        className="hidden md:inline-flex items-center gap-1 px-2 py-1.5 rounded-lg text-xs font-medium transition-colors cursor-pointer"
+        style={
+          mobileFloatingOpen
+            ? {
+                background: 'var(--accent-soft)',
+                color: 'var(--accent)',
+                border: '1px solid color-mix(in srgb, var(--accent) 40%, transparent)',
+              }
+            : {
+                background: 'var(--bg-alt)',
+                color: 'var(--text-muted)',
+                border: '1px solid var(--border)',
+              }
+        }
+        title="Bezelless in-app floating card (zero browser header)"
+        aria-label="Toggle bezelless floating card"
+      >
+        <Layers size={13} />
+        <span className="hidden lg:inline">Card</span>
+      </button>
+
+      <button
+        type="button"
+        onClick={isExternalFloating || (isMobileViewport() && mobileFloatingOpen) ? handleDock : handleFloat}
         className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium transition-all cursor-pointer shrink-0"
         style={
-          isCurrentlyFloating
+          isExternalFloating || mobileFloatingOpen
             ? {
                 background: 'var(--accent-soft)',
                 color: 'var(--accent)',
@@ -142,14 +174,14 @@ export default function FloatingDock() {
               }
         }
         title={
-          isCurrentlyFloating
+          isExternalFloating || mobileFloatingOpen
             ? 'Dock note back into workspace'
             : pipSupported
-              ? 'Pop out always-on-top window (Picture-in-Picture)'
+              ? 'Float always-on-top across all apps'
               : 'Pop out floating note window'
         }
       >
-        {isCurrentlyFloating ? (
+        {isExternalFloating || mobileFloatingOpen ? (
           <>
             <Minimize2 size={14} />
             <span>Dock</span>
@@ -157,7 +189,7 @@ export default function FloatingDock() {
         ) : pipSupported ? (
           <>
             <PictureInPicture2 size={14} />
-            <span>Float On Top</span>
+            <span>Float</span>
           </>
         ) : (
           <>
@@ -172,6 +204,6 @@ export default function FloatingDock() {
           <FloatingPiPContent onDock={handleDock} pipWindow={pipSession.win} />,
           pipSession.container
         )}
-    </>
+    </div>
   );
 }

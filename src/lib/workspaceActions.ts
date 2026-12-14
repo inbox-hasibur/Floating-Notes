@@ -1,6 +1,5 @@
 import { isSyncedCloudId, Note, useNoteStore } from '@/store/useNoteStore';
 import {
-  clearAllTempNotes,
   clearKeywordSession,
   CloudMode,
   createCloudNote,
@@ -13,26 +12,28 @@ import {
 
 const syncTimers = new Map<string, ReturnType<typeof setTimeout>>();
 
-function getCloudTarget(): { mode: CloudMode; keyword?: string } | null {
+function getSyncTarget(): { mode: CloudMode; keyword?: string } {
   const { workspaceMode, activeKeyword } = useNoteStore.getState();
   if (workspaceMode === 'account') return { mode: 'account' };
-  if (workspaceMode === 'temp') return { mode: 'temp' };
   if (workspaceMode === 'keyword' && activeKeyword) {
     return { mode: 'keyword', keyword: activeKeyword };
   }
-  return null;
+  // Guest / default mode seamlessly backs up notes by IP (~6-min TTL) across reloads & tabs
+  return { mode: 'temp' };
 }
 
 /**
- * Create a note immediately in Zustand and persist it to the active cloud/temp mode.
+ * Create a note immediately in Zustand and persist it to the active workspace (or IP temp backup).
  */
 export async function createAndSyncNote(initial?: Partial<Note>): Promise<Note> {
   const store = useNoteStore.getState();
   const created = store.addNote(initial);
-  const target = getCloudTarget();
-  if (!target) return created;
+  const target = getSyncTarget();
 
-  store.setSyncStatus('syncing');
+  if (target.mode !== 'temp') {
+    store.setSyncStatus('syncing');
+  }
+
   const serverNote = await createCloudNote(
     {
       title: created.title,
@@ -47,23 +48,23 @@ export async function createAndSyncNote(initial?: Partial<Note>): Promise<Note> 
 
   if (serverNote) {
     useNoteStore.getState().replaceNote(created.id, serverNote);
-    useNoteStore.getState().setSyncStatus('synced');
+    useNoteStore.getState().setSyncStatus(target.mode === 'temp' ? 'idle' : 'synced');
     return serverNote;
   }
 
-  useNoteStore.getState().setSyncStatus('error', 'Saved locally (cloud sync failed)');
+  if (target.mode !== 'temp') {
+    useNoteStore.getState().setSyncStatus('error', 'Saved locally (cloud sync failed)');
+  }
   return created;
 }
 
 /**
- * Update a note locally right away and debounce cloud/temp persistence.
+ * Update a note in Zustand immediately (zero latency for live floating sync)
+ * and debounce remote server persistence.
  */
 export function updateAndSyncNote(id: string, updates: Partial<Note>, immediate = false): void {
   const store = useNoteStore.getState();
   store.updateNote(id, updates);
-
-  const target = getCloudTarget();
-  if (!target) return;
 
   const existingTimer = syncTimers.get(id);
   if (existingTimer) clearTimeout(existingTimer);
@@ -74,10 +75,10 @@ export function updateAndSyncNote(id: string, updates: Partial<Note>, immediate 
     const note = currentState.notes.find((n) => n.id === id);
     if (!note) return;
 
-    const currentTarget = getCloudTarget();
-    if (!currentTarget) return;
-
-    currentState.setSyncStatus('syncing');
+    const currentTarget = getSyncTarget();
+    if (currentTarget.mode !== 'temp') {
+      currentState.setSyncStatus('syncing');
+    }
 
     if (isSyncedCloudId(note.id)) {
       const updated = await updateCloudNote(
@@ -92,9 +93,26 @@ export function updateAndSyncNote(id: string, updates: Partial<Note>, immediate 
         currentTarget.mode,
         currentTarget.keyword
       );
-      useNoteStore
-        .getState()
-        .setSyncStatus(updated ? 'synced' : 'error', updated ? null : 'Cloud update failed');
+      if (updated) {
+        useNoteStore.getState().setSyncStatus(currentTarget.mode === 'temp' ? 'idle' : 'synced');
+      } else if (currentTarget.mode === 'temp') {
+        // Temp server copy expired after 6 min -> recreate silently so edits stay preserved
+        const recreated = await createCloudNote(
+          {
+            title: note.title,
+            content: note.content,
+            tags: note.tags,
+            color: note.color,
+            isPinned: note.isPinned,
+          },
+          'temp'
+        );
+        if (recreated) {
+          useNoteStore.getState().replaceNote(note.id, recreated);
+        }
+      } else {
+        useNoteStore.getState().setSyncStatus('error', 'Cloud update failed');
+      }
     } else {
       const serverNote = await createCloudNote(
         {
@@ -109,8 +127,8 @@ export function updateAndSyncNote(id: string, updates: Partial<Note>, immediate 
       );
       if (serverNote) {
         useNoteStore.getState().replaceNote(note.id, serverNote);
-        useNoteStore.getState().setSyncStatus('synced');
-      } else {
+        useNoteStore.getState().setSyncStatus(currentTarget.mode === 'temp' ? 'idle' : 'synced');
+      } else if (currentTarget.mode !== 'temp') {
         useNoteStore.getState().setSyncStatus('error', 'Cloud create failed');
       }
     }
@@ -119,12 +137,12 @@ export function updateAndSyncNote(id: string, updates: Partial<Note>, immediate 
   if (immediate) {
     void flush();
   } else {
-    syncTimers.set(id, setTimeout(() => void flush(), 900));
+    syncTimers.set(id, setTimeout(() => void flush(), 800));
   }
 }
 
 /**
- * Delete a note locally and remove it from cloud/temp storage if synced.
+ * Delete a note locally and remove it from remote storage if synced.
  */
 export async function deleteAndSyncNote(id: string): Promise<void> {
   const pendingTimer = syncTimers.get(id);
@@ -133,68 +151,54 @@ export async function deleteAndSyncNote(id: string): Promise<void> {
     syncTimers.delete(id);
   }
 
-  const target = getCloudTarget();
+  const target = getSyncTarget();
   useNoteStore.getState().deleteNote(id);
 
-  if (!target || !isSyncedCloudId(id)) return;
+  if (!isSyncedCloudId(id)) return;
 
-  useNoteStore.getState().setSyncStatus('syncing');
+  if (target.mode !== 'temp') {
+    useNoteStore.getState().setSyncStatus('syncing');
+  }
   const ok = await deleteCloudNoteByMode(id, target.mode, target.keyword);
-  useNoteStore
-    .getState()
-    .setSyncStatus(ok ? 'synced' : 'error', ok ? null : 'Failed to delete note from cloud');
+  if (target.mode !== 'temp') {
+    useNoteStore
+      .getState()
+      .setSyncStatus(ok ? 'synced' : 'error', ok ? null : 'Failed to delete note from cloud');
+  }
 }
 
 /**
- * Open the IP-scoped 6-minute temporary note space (zero keyword, zero password).
+ * Silently restore/merge IP-scoped temporary notes on page load or new tab when in local guest mode.
  */
-export async function connectTempWorkspace(
-  mergeLocal = false,
-  autoCreateIfEmpty = true
-): Promise<{ ok: boolean; error?: string; count?: number }> {
+export async function hydrateGuestTempWorkspace(): Promise<void> {
   const store = useNoteStore.getState();
-  store.setSyncStatus('syncing');
-  await clearKeywordSession();
+  if (store.workspaceMode !== 'local') return;
 
-  const localToMerge =
-    mergeLocal && store.workspaceMode === 'local' ? store.notes : [];
+  const res = await fetchWorkspaceNotes('temp');
+  if (!res.ok) return;
 
-  const notesRes =
-    localToMerge.length > 0
-      ? await pushLocalNotesToWorkspace(localToMerge, 'temp')
-      : await fetchWorkspaceNotes('temp');
+  const latestStore = useNoteStore.getState();
+  if (latestStore.workspaceMode !== 'local') return;
 
-  if (!notesRes.ok) {
-    store.setSyncStatus('error', notesRes.error || 'Failed to open temporary space');
-    return { ok: false, error: notesRes.error };
+  const mergedMap = new Map<string, Note>();
+  for (const n of latestStore.notes) {
+    mergedMap.set(n.id, n);
+  }
+  for (const srv of res.notes) {
+    const existing = mergedMap.get(srv.id);
+    if (!existing || srv.updatedAt > existing.updatedAt) {
+      mergedMap.set(srv.id, srv);
+    }
   }
 
-  store.setWorkspace('temp');
-
-  if (notesRes.notes.length === 0 && autoCreateIfEmpty) {
-    const first = await createCloudNote(
-      {
-        title: 'Temporary Note (6 min)',
-        content: '',
-        tags: ['temp'],
-        color: 'amber',
-        isPinned: false,
-      },
-      'temp'
-    );
-    const list = first ? [first] : [];
-    store.setNotes(list, first?.id ?? null);
-    store.setSyncStatus(first ? 'synced' : 'error');
-    return { ok: true, count: list.length };
+  const merged = Array.from(mergedMap.values()).sort((a, b) => b.updatedAt - a.updatedAt);
+  if (merged.length > 0) {
+    latestStore.setNotes(merged);
   }
-
-  store.setNotes(notesRes.notes);
-  store.setSyncStatus('synced');
-  return { ok: true, count: notesRes.notes.length };
 }
 
 /**
- * Enter a zero-password keyword space, optionally merging local scratchpad notes.
+ * Enter a zero-password keyword space, optionally merging local/temp notes.
  */
 export async function connectKeywordWorkspace(
   keyword: string,
@@ -258,30 +262,7 @@ export async function connectAccountWorkspace(
 }
 
 /**
- * Purge expired temporary notes in client state if countdown hits 0.
- */
-export function pruneExpiredTempNotes(): boolean {
-  const state = useNoteStore.getState();
-  if (state.workspaceMode !== 'temp') return false;
-  const now = Date.now();
-  const valid = state.notes.filter((n) => !n.expiresAt || n.expiresAt > now);
-  if (valid.length !== state.notes.length) {
-    state.setNotes(valid);
-    return true;
-  }
-  return false;
-}
-
-/**
- * Wipe all temporary IP notes immediately and return to clean local mode.
- */
-export async function wipeTempWorkspace(): Promise<void> {
-  await clearAllTempNotes();
-  await disconnectToLocalWorkspace(true);
-}
-
-/**
- * Disconnect from cloud workspace (temp, keyword, or signed-out account) back to clean local scratchpad.
+ * Disconnect from Keyword or Account workspace back to clean local/guest scratchpad.
  */
 export async function disconnectToLocalWorkspace(clearVisibleNotes = true): Promise<void> {
   await clearKeywordSession();
@@ -294,11 +275,14 @@ export async function disconnectToLocalWorkspace(clearVisibleNotes = true): Prom
 }
 
 /**
- * Manually refresh notes from the currently connected cloud/temp workspace.
+ * Manually refresh notes from the currently connected cloud workspace.
  */
 export async function refreshActiveCloudWorkspace(): Promise<boolean> {
-  const target = getCloudTarget();
-  if (!target) return false;
+  const target = getSyncTarget();
+  if (target.mode === 'temp') {
+    await hydrateGuestTempWorkspace();
+    return true;
+  }
 
   const store = useNoteStore.getState();
   store.setSyncStatus('syncing');

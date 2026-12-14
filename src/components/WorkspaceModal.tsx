@@ -7,12 +7,9 @@ import { assessKeywordStrength, generateKeywordSuggestion } from '@/lib/keyword'
 import {
   connectAccountWorkspace,
   connectKeywordWorkspace,
-  connectTempWorkspace,
   disconnectToLocalWorkspace,
-  wipeTempWorkspace,
 } from '@/lib/workspaceActions';
 import {
-  Clock,
   KeyRound,
   Mail,
   Lock,
@@ -25,10 +22,9 @@ import {
   Loader2,
   User,
   Laptop,
-  Flame,
 } from 'lucide-react';
 
-type AuthTab = 'temp' | 'keyword' | 'email' | 'google';
+type AuthTab = 'keyword' | 'email' | 'google';
 
 function WorkspaceModalInner() {
   const {
@@ -39,12 +35,9 @@ function WorkspaceModalInner() {
   } = useNoteStore();
   const { data: session, status } = useSession();
 
-  const [tab, setTab] = useState<AuthTab>(() => {
-    if (workspaceMode === 'temp') return 'temp';
-    if (workspaceMode === 'keyword') return 'keyword';
-    if (workspaceMode === 'account') return 'email';
-    return 'keyword';
-  });
+  const [tab, setTab] = useState<AuthTab>(() =>
+    workspaceMode === 'account' ? 'email' : 'keyword'
+  );
   const [keywordInput, setKeywordInput] = useState(() =>
     workspaceMode === 'keyword' ? activeKeyword : ''
   );
@@ -74,18 +67,6 @@ function WorkspaceModalInner() {
 
   const hasLocalNotesToMerge = workspaceMode === 'local' && notes.length > 0;
   const strength = assessKeywordStrength(keywordInput);
-
-  const handleOpenTemp = async () => {
-    setError('');
-    setBusy(true);
-    const res = await connectTempWorkspace(hasLocalNotesToMerge && mergeLocal, true);
-    setBusy(false);
-    if (!res.ok) {
-      setError(res.error || 'Could not start temporary space.');
-      return;
-    }
-    setWorkspaceModalOpen(false);
-  };
 
   const handleKeywordSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -159,14 +140,10 @@ function WorkspaceModalInner() {
 
   const handleDisconnect = async () => {
     setBusy(true);
-    if (workspaceMode === 'temp') {
-      await wipeTempWorkspace();
-    } else {
-      if (status === 'authenticated') {
-        await signOut({ redirect: false });
-      }
-      await disconnectToLocalWorkspace(true);
+    if (status === 'authenticated') {
+      await signOut({ redirect: false });
     }
+    await disconnectToLocalWorkspace(true);
     setBusy(false);
     setWorkspaceModalOpen(false);
   };
@@ -186,15 +163,14 @@ function WorkspaceModalInner() {
         }}
         onClick={(e) => e.stopPropagation()}
       >
-        {/* Header */}
         <div
           className="flex items-start justify-between gap-3 px-5 py-4 border-b shrink-0"
           style={{ background: 'var(--bg-sidebar)', borderColor: 'var(--border)' }}
         >
           <div>
-            <h2 className="text-base font-semibold tracking-tight">Workspace & Access Mode</h2>
+            <h2 className="text-base font-semibold tracking-tight">Access & Sync Notes</h2>
             <p className="text-xs mt-0.5" style={{ color: 'var(--text-muted)' }}>
-              Zero-keyword 6-min Temp space, Keyword space, or private Email/Google sync.
+              Enter a passwordless Keyword for everyday notes, or sign in for private sync.
             </p>
           </div>
           <button
@@ -208,9 +184,7 @@ function WorkspaceModalInner() {
           </button>
         </div>
 
-        {/* Scrollable Content */}
         <div className="overflow-y-auto">
-          {/* Active Workspace Banner */}
           {(workspaceMode !== 'local' || status === 'authenticated') && (
             <div
               className="mx-5 mt-4 px-3.5 py-2.5 rounded-xl flex items-center justify-between gap-3 text-xs"
@@ -223,16 +197,12 @@ function WorkspaceModalInner() {
                 <span className="font-medium block truncate">
                   {status === 'authenticated'
                     ? `Private Account: ${session?.user?.name || session?.user?.email}`
-                    : workspaceMode === 'temp'
-                      ? 'Temporary IP Space (6-minute auto-expiry)'
-                      : `Keyword Space: "${activeKeyword}"`}
+                    : `Keyword Space: "${activeKeyword}"`}
                 </span>
                 <span className="text-[11px]" style={{ color: 'var(--text-muted)' }}>
                   {status === 'authenticated'
                     ? 'Protected private MongoDB workspace'
-                    : workspaceMode === 'temp'
-                      ? 'Shared by current IP · expires automatically'
-                      : 'Passwordless shared-by-keyword cloud space'}
+                    : 'Passwordless shared-by-keyword cloud space'}
                 </span>
               </div>
               <button
@@ -247,26 +217,21 @@ function WorkspaceModalInner() {
                 }}
               >
                 <LogOut size={12} />
-                {status === 'authenticated'
-                  ? 'Sign Out'
-                  : workspaceMode === 'temp'
-                    ? 'Wipe & Exit'
-                    : 'Exit Space'}
+                {status === 'authenticated' ? 'Sign Out' : 'Exit Space'}
               </button>
             </div>
           )}
 
-          {/* 4-Mode Tabs */}
+          {/* 3 Clean Access Tabs */}
           <div className="px-5 pt-4">
             <div
-              className="grid grid-cols-4 gap-1 p-1 rounded-xl"
+              className="grid grid-cols-3 gap-1 p-1 rounded-xl"
               style={{ background: 'var(--bg-alt)' }}
             >
               {[
-                { id: 'temp' as const, label: 'Temp', sub: '6 min IP', icon: <Clock size={13} /> },
-                { id: 'keyword' as const, label: 'Keyword', sub: 'No Pass', icon: <KeyRound size={13} /> },
-                { id: 'email' as const, label: 'Email', sub: 'Private', icon: <Mail size={13} /> },
-                { id: 'google' as const, label: 'Google', sub: 'Private', icon: <ShieldCheck size={13} /> },
+                { id: 'keyword' as const, label: 'Keyword', sub: 'No Password', icon: <KeyRound size={14} /> },
+                { id: 'email' as const, label: 'Email', sub: 'Private', icon: <Mail size={14} /> },
+                { id: 'google' as const, label: 'Google', sub: 'Private', icon: <ShieldCheck size={14} /> },
               ].map((item) => {
                 const active = tab === item.id;
                 return (
@@ -277,7 +242,7 @@ function WorkspaceModalInner() {
                       setTab(item.id);
                       setError('');
                     }}
-                    className="flex flex-col items-center justify-center py-2 px-1.5 rounded-lg text-xs font-medium transition-all cursor-pointer"
+                    className="flex flex-col items-center justify-center py-2 px-2 rounded-lg text-xs font-medium transition-all cursor-pointer"
                     style={
                       active
                         ? {
@@ -288,7 +253,7 @@ function WorkspaceModalInner() {
                         : { color: 'var(--text-muted)' }
                     }
                   >
-                    <span className="flex items-center gap-1">
+                    <span className="flex items-center gap-1.5">
                       {item.icon}
                       {item.label}
                     </span>
@@ -315,54 +280,12 @@ function WorkspaceModalInner() {
                   className="accent-blue-600"
                 />
                 <span>
-                  Bring my <strong>{notes.length}</strong> local scratchpad note
+                  Bring my <strong>{notes.length}</strong> temporary note
                   {notes.length !== 1 ? 's' : ''} into this workspace
                 </span>
               </label>
             )}
 
-            {/* TAB 1: TEMPORARY 6-MIN IP SPACE */}
-            {tab === 'temp' && (
-              <div className="space-y-3.5">
-                <div
-                  className="p-3.5 rounded-xl space-y-2 text-xs leading-relaxed"
-                  style={{
-                    background: 'color-mix(in srgb, var(--warn) 10%, transparent)',
-                    border: '1px solid color-mix(in srgb, var(--warn) 30%, transparent)',
-                  }}
-                >
-                  <div className="flex items-center gap-2 font-semibold">
-                    <Flame size={15} style={{ color: 'var(--warn)' }} />
-                    Instant Ephemeral Scratchpad (No Keyword, No Login)
-                  </div>
-                  <p style={{ color: 'var(--text-muted)' }}>
-                    Notes live on your current IP address for <strong>6 minutes</strong> and then auto-delete forever. Ideal for quick cross-device snippets on the same network without typing a keyword.
-                  </p>
-                  <p className="text-[11px]" style={{ color: 'var(--text-muted)' }}>
-                    Note: Anyone sharing the same public IP can read or edit active temporary notes until the 6-minute timer expires.
-                  </p>
-                </div>
-
-                {error && (
-                  <p className="text-xs font-medium" style={{ color: 'var(--danger)' }}>
-                    {error}
-                  </p>
-                )}
-
-                <button
-                  type="button"
-                  disabled={busy}
-                  onClick={handleOpenTemp}
-                  className="w-full flex items-center justify-center gap-2 py-2.5 rounded-xl text-sm font-semibold text-white transition-opacity disabled:opacity-60 cursor-pointer"
-                  style={{ background: 'var(--accent)' }}
-                >
-                  {busy ? <Loader2 size={15} className="animate-spin" /> : <Clock size={15} />}
-                  Open 6-Minute Temporary Space
-                </button>
-              </div>
-            )}
-
-            {/* TAB 2: KEYWORD QUICK ACCESS */}
             {tab === 'keyword' && (
               <form onSubmit={handleKeywordSubmit} className="space-y-3.5">
                 <div>
@@ -477,7 +400,6 @@ function WorkspaceModalInner() {
               </form>
             )}
 
-            {/* TAB 3: EMAIL + PASSWORD */}
             {tab === 'email' && (
               <form onSubmit={handleEmailSubmit} className="space-y-3">
                 <div className="flex items-center gap-2 text-xs">
@@ -578,7 +500,6 @@ function WorkspaceModalInner() {
               </form>
             )}
 
-            {/* TAB 4: GOOGLE OAUTH */}
             {tab === 'google' && (
               <div className="space-y-3.5 text-center py-2">
                 <div
@@ -631,19 +552,18 @@ function WorkspaceModalInner() {
               </div>
             )}
 
-            {/* Local offline footer */}
             <div
-              className="pt-3 border-t flex items-center justify-between text-[11px]"
+              className="pt-3 border-t flex items-center justify-between gap-2 text-[11px]"
               style={{ borderColor: 'var(--border)', color: 'var(--text-muted)' }}
             >
               <span className="inline-flex items-center gap-1.5">
-                <Laptop size={12} />
-                Local mode is offline-ready
+                <Laptop size={12} className="shrink-0" />
+                Guest notes persist across reloads without login
               </span>
               <button
                 type="button"
                 onClick={() => setWorkspaceModalOpen(false)}
-                className="font-medium hover:underline cursor-pointer"
+                className="font-medium hover:underline cursor-pointer shrink-0"
                 style={{ color: 'var(--text)' }}
               >
                 Close

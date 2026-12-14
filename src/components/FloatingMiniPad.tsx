@@ -8,28 +8,31 @@ import {
   handleRichDrop,
   handleRichPaste,
 } from '@/lib/editorExtensions';
+import { htmlToMarkdown } from '@/lib/exporter';
+import { fileToCompressedDataUrl } from '@/lib/imageHelper';
 import { getNoteAccentHex } from '@/lib/noteColors';
 import { updateAndSyncNote } from '@/lib/workspaceActions';
 import FloatingToolbar from './FloatingToolbar';
-import TempCountdown from './TempCountdown';
 import {
   GripHorizontal,
   Minus,
   Maximize2,
   X,
-  SlidersHorizontal,
+  Type,
+  Copy,
+  Check,
 } from 'lucide-react';
 
 function getInitialGeometry() {
   if (typeof window === 'undefined') {
-    return { pos: { x: 16, y: 80 }, size: { width: 320, height: 280 } };
+    return { pos: { x: 16, y: 80 }, size: { width: 320, height: 240 } };
   }
-  const w = Math.min(350, window.innerWidth - 24);
-  const h = Math.min(300, Math.round(window.innerHeight * 0.46));
+  const w = Math.min(340, window.innerWidth - 24);
+  const h = Math.min(250, Math.round(window.innerHeight * 0.44));
   return {
     size: { width: w, height: h },
     pos: {
-      x: Math.max(12, window.innerWidth - w - 16),
+      x: Math.max(12, window.innerWidth - w - 20),
       y: Math.max(64, window.innerHeight - h - 24),
     },
   };
@@ -40,7 +43,8 @@ function FloatingMiniPadInner() {
   const activeNote = notes.find((n) => n.id === activeNoteId);
 
   const [collapsed, setCollapsed] = useState(false);
-  const [showToolbar, setShowToolbar] = useState(true);
+  const [showToolbar, setShowToolbar] = useState(false);
+  const [copied, setCopied] = useState(false);
   const [pos, setPos] = useState(() => getInitialGeometry().pos);
   const [size, setSize] = useState(() => getInitialGeometry().size);
   const dragState = useRef({
@@ -57,9 +61,11 @@ function FloatingMiniPadInner() {
     origW: 0,
     origH: 0,
   });
-  const debounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const activeIdRef = useRef<string | null>(activeNoteId);
+  const prevSyncedIdRef = useRef<string | null>(null);
   const editorRef = useRef<TipTapEditor | null>(null);
+  const padWrapperRef = useRef<HTMLDivElement>(null);
+  const imageInputRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
     activeIdRef.current = activeNoteId;
@@ -67,11 +73,11 @@ function FloatingMiniPadInner() {
 
   const editor = useEditor({
     immediatelyRender: false,
-    extensions: createNoteExtensions('Quick floating note (paste image / $LaTeX$)...', [1, 2]),
+    extensions: createNoteExtensions('Write note... (paste image / $LaTeX$)', [1, 2]),
     content: activeNote?.content || '',
     editorProps: {
       attributes: {
-        class: 'ProseMirror focus:outline-none text-xs leading-relaxed min-h-[100px]',
+        class: 'ProseMirror focus:outline-none text-[13px] leading-relaxed min-h-[100px]',
       },
       handlePaste: (_view, event) => handleRichPaste(editorRef.current, event),
       handleDrop: (_view, event) => handleRichDrop(editorRef.current, event),
@@ -83,10 +89,9 @@ function FloatingMiniPadInner() {
       const targetId = activeIdRef.current;
       if (!targetId) return;
       const html = ed.getHTML();
-      if (debounceRef.current) clearTimeout(debounceRef.current);
-      debounceRef.current = setTimeout(() => {
-        updateAndSyncNote(targetId, { content: html });
-      }, 350);
+      const current = useNoteStore.getState().notes.find((n) => n.id === targetId);
+      if (current && current.content === html) return;
+      updateAndSyncNote(targetId, { content: html });
     },
   });
 
@@ -94,10 +99,17 @@ function FloatingMiniPadInner() {
     editorRef.current = editor;
   }, [editor]);
 
+  // Sync live updates from main editor whenever focus is NOT inside this mini card
   useEffect(() => {
     if (!editor || !activeNote) return;
-    if (editor.getHTML() !== activeNote.content) {
-      editor.commands.setContent(activeNote.content || '');
+    const isFocusedInsidePad = Boolean(
+      padWrapperRef.current?.contains(document.activeElement)
+    );
+    const noteSwitched = activeNote.id !== prevSyncedIdRef.current;
+    prevSyncedIdRef.current = activeNote.id;
+
+    if ((noteSwitched || !isFocusedInsidePad) && editor.getHTML() !== activeNote.content) {
+      editor.commands.setContent(activeNote.content || '', { emitUpdate: false });
     }
   }, [activeNote, editor]);
 
@@ -107,7 +119,7 @@ function FloatingMiniPadInner() {
         const dx = e.clientX - dragState.current.startX;
         const dy = e.clientY - dragState.current.startY;
         const maxX = Math.max(8, window.innerWidth - size.width - 8);
-        const maxY = Math.max(8, window.innerHeight - 48);
+        const maxY = Math.max(8, window.innerHeight - 40);
         setPos({
           x: Math.min(maxX, Math.max(8, dragState.current.origX + dx)),
           y: Math.min(maxY, Math.max(8, dragState.current.origY + dy)),
@@ -119,8 +131,8 @@ function FloatingMiniPadInner() {
         const maxW = window.innerWidth - pos.x - 8;
         const maxH = window.innerHeight - pos.y - 8;
         setSize({
-          width: Math.min(maxW, Math.max(240, resizeState.current.origW + dx)),
-          height: Math.min(maxH, Math.max(170, resizeState.current.origH + dy)),
+          width: Math.min(maxW, Math.max(220, resizeState.current.origW + dx)),
+          height: Math.min(maxH, Math.max(140, resizeState.current.origH + dy)),
         });
       }
     };
@@ -138,35 +150,55 @@ function FloatingMiniPadInner() {
     };
   }, [pos.x, pos.y, size.width]);
 
-  useEffect(() => {
-    return () => {
-      if (debounceRef.current) clearTimeout(debounceRef.current);
-    };
-  }, []);
-
   if (!activeNote) return null;
 
   const accentHex = getNoteAccentHex(activeNote.color) || 'var(--accent)';
 
+  const handleImagePick = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file || !editor) return;
+    try {
+      const src = await fileToCompressedDataUrl(file);
+      editor.chain().focus().setImage({ src }).run();
+    } catch {}
+  };
+
+  const handleCopyMd = async () => {
+    const md = htmlToMarkdown(editor?.getHTML() || activeNote.content || '');
+    try {
+      await navigator.clipboard.writeText(`# ${activeNote.title}\n\n${md}`);
+      setCopied(true);
+      setTimeout(() => setCopied(false), 1500);
+    } catch {}
+  };
+
   return (
     <div
-      className="fixed z-50 rounded-xl shadow-2xl flex flex-col overflow-hidden"
+      ref={padWrapperRef}
+      className="fixed z-50 rounded-2xl shadow-2xl flex flex-col overflow-hidden"
       style={{
         left: pos.x,
         top: pos.y,
-        width: collapsed ? Math.min(size.width, 250) : size.width,
-        height: collapsed ? 42 : size.height,
+        width: collapsed ? Math.min(size.width, 230) : size.width,
+        height: collapsed ? 34 : size.height,
         background: 'var(--bg-card)',
         border: '1px solid var(--border-strong)',
-        boxShadow: '0 18px 48px var(--popup-shadow)',
+        boxShadow: '0 20px 50px var(--popup-shadow)',
       }}
     >
-      <div className="h-[2.5px] w-full shrink-0" style={{ background: accentHex }} />
+      <input
+        ref={imageInputRef}
+        type="file"
+        accept="image/*"
+        onChange={handleImagePick}
+        className="hidden"
+      />
 
-      {/* Drag Header */}
+      {/* Bezelless FIFA-Card Drag Header */}
       <div
         onPointerDown={(e) => {
-          if ((e.target as HTMLElement).closest('button')) return;
+          if ((e.target as HTMLElement).closest('button, input')) return;
           dragState.current = {
             active: true,
             startX: e.clientX,
@@ -175,27 +207,46 @@ function FloatingMiniPadInner() {
             origY: pos.y,
           };
         }}
-        className="flex items-center justify-between gap-2 px-2.5 h-[39px] border-b touch-none select-none cursor-grab active:cursor-grabbing shrink-0"
+        className="flex items-center justify-between gap-1.5 px-2.5 h-[34px] border-b touch-none select-none cursor-grab active:cursor-grabbing shrink-0"
         style={{ background: 'var(--bg-sidebar)', borderColor: 'var(--border)' }}
       >
         <div className="flex items-center gap-1.5 min-w-0 flex-1">
-          <GripHorizontal size={14} style={{ color: 'var(--text-muted)' }} className="shrink-0" />
-          <span className="text-xs font-semibold truncate" style={{ color: 'var(--text)' }}>
-            {activeNote.title || 'Untitled Note'}
-          </span>
-          {activeNote.expiresAt && <TempCountdown expiresAt={activeNote.expiresAt} compact />}
+          <GripHorizontal size={13} style={{ color: 'var(--text-muted)' }} className="shrink-0" />
+          <span className="w-2 h-2 rounded-full shrink-0" style={{ background: accentHex }} />
+          <input
+            type="text"
+            value={activeNote.title}
+            onChange={(e) => updateAndSyncNote(activeNote.id, { title: e.target.value })}
+            aria-label="Floating card title"
+            className="min-w-0 flex-1 bg-transparent text-[11.5px] font-semibold outline-none truncate"
+            style={{ color: 'var(--text)' }}
+          />
         </div>
-        <div className="flex items-center gap-1 shrink-0">
+        <div className="flex items-center gap-0.5 shrink-0">
           {!collapsed && (
-            <button
-              type="button"
-              onClick={() => setShowToolbar((v) => !v)}
-              className="p-1 rounded cursor-pointer"
-              style={{ color: showToolbar ? 'var(--accent)' : 'var(--text-muted)' }}
-              title="Toggle toolbar"
-            >
-              <SlidersHorizontal size={12} />
-            </button>
+            <>
+              <button
+                type="button"
+                onClick={() => setShowToolbar((v) => !v)}
+                className="p-1 rounded cursor-pointer"
+                style={{
+                  background: showToolbar ? 'var(--accent-soft)' : 'transparent',
+                  color: showToolbar ? 'var(--accent)' : 'var(--text-muted)',
+                }}
+                title="Toggle formatting toolbar"
+              >
+                <Type size={11.5} />
+              </button>
+              <button
+                type="button"
+                onClick={handleCopyMd}
+                className="p-1 rounded cursor-pointer"
+                style={{ color: copied ? 'var(--success)' : 'var(--text-muted)' }}
+                title="Copy as Markdown"
+              >
+                {copied ? <Check size={11.5} /> : <Copy size={11.5} />}
+              </button>
+            </>
           )}
           <button
             type="button"
@@ -204,7 +255,7 @@ function FloatingMiniPadInner() {
             style={{ color: 'var(--text-muted)' }}
             title={collapsed ? 'Expand' : 'Minimize'}
           >
-            {collapsed ? <Maximize2 size={13} /> : <Minus size={13} />}
+            {collapsed ? <Maximize2 size={11.5} /> : <Minus size={11.5} />}
           </button>
           <button
             type="button"
@@ -213,7 +264,7 @@ function FloatingMiniPadInner() {
             style={{ color: 'var(--text-muted)' }}
             title="Dock note"
           >
-            <X size={13} />
+            <X size={12} />
           </button>
         </div>
       </div>
@@ -223,13 +274,14 @@ function FloatingMiniPadInner() {
           {showToolbar && (
             <FloatingToolbar
               editor={editor}
+              onInsertImage={() => imageInputRef.current?.click()}
               onInsertMath={() =>
                 editor?.chain().focus().insertContent({ type: 'blockMath', attrs: { latex: '' } }).run()
               }
             />
           )}
 
-          <div className="flex-1 overflow-y-auto px-3 py-2.5">
+          <div className="flex-1 overflow-y-auto px-3 py-2">
             <EditorContent editor={editor} />
           </div>
 
@@ -248,9 +300,9 @@ function FloatingMiniPadInner() {
             style={{
               borderRight: '2.5px solid var(--text-muted)',
               borderBottom: '2.5px solid var(--text-muted)',
-              opacity: 0.45,
+              opacity: 0.4,
             }}
-            title="Resize floating note"
+            title="Resize floating card"
           />
         </>
       )}
