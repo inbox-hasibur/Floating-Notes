@@ -1,8 +1,8 @@
 /**
  * Floating Window Engine
  *
- * Powers the FIFA-style always-on-top experience using:
- * 1. Document Picture-in-Picture API (true OS-level always-on-top window in Chromium)
+ * Powers the always-on-top experience across all apps using:
+ * 1. Document Picture-in-Picture API (OS-level always-on-top window in Chromium)
  * 2. Browser Popup Window fallback (/floating) for non-PiP desktop browsers
  * 3. BroadcastChannel + localStorage cross-window synchronization
  */
@@ -56,31 +56,33 @@ function copyStylesToWindow(targetWin: Window): void {
 
   dstDoc.documentElement.className = srcDoc.documentElement.className;
   dstDoc.documentElement.style.colorScheme = srcDoc.documentElement.style.colorScheme;
+  dstDoc.body.className = srcDoc.body.className;
 
-  Array.from(srcDoc.styleSheets).forEach((sheet) => {
-    try {
-      const cssRules = Array.from(sheet.cssRules)
-        .map((rule) => rule.cssText)
-        .join('\n');
-      const style = dstDoc.createElement('style');
-      style.textContent = cssRules;
-      dstDoc.head.appendChild(style);
-    } catch {
-      if (sheet.href) {
-        const link = dstDoc.createElement('link');
-        link.rel = 'stylesheet';
-        link.href = sheet.href;
-        dstDoc.head.appendChild(link);
-      }
+  // Clone exact <link rel="stylesheet"> and <style> elements so Tailwind v4 + KaTeX render identically
+  srcDoc.head.querySelectorAll('link[rel="stylesheet"], style').forEach((node) => {
+    if (node.tagName === 'STYLE' && !node.textContent?.trim()) {
+      try {
+        const sheet = (node as HTMLStyleElement).sheet;
+        if (sheet) {
+          const cssRules = Array.from(sheet.cssRules)
+            .map((rule) => rule.cssText)
+            .join('\n');
+          const style = dstDoc.createElement('style');
+          style.textContent = cssRules;
+          dstDoc.head.appendChild(style);
+          return;
+        }
+      } catch {}
     }
+    dstDoc.head.appendChild(node.cloneNode(true));
   });
 }
 
 /**
- * Open a slim Always-on-Top Document Picture-in-Picture window.
+ * Open an Always-on-Top Document Picture-in-Picture window.
  */
 export async function openDocumentPiPWindow(
-  config: FloatingWindowConfig = { width: 340, height: 240 }
+  config: FloatingWindowConfig = { width: 350, height: 270 }
 ): Promise<DocumentPiPResult | null> {
   if (!isDocumentPiPSupported()) return null;
 
@@ -129,7 +131,7 @@ export async function openDocumentPiPWindow(
 export function openPopupWindow(
   noteId: string,
   noteTitle: string,
-  config: FloatingWindowConfig = { width: 340, height: 240 }
+  config: FloatingWindowConfig = { width: 350, height: 270 }
 ): Window | null {
   const { width, height } = config;
   const left = config.left ?? Math.max(20, Math.round(screen.width - width - 28));

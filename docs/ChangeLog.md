@@ -5,6 +5,11 @@ All notable project changes for **Floating Notes (`FloatNote`)** are documented 
 ## Unreleased
 
 ### Changed
+- **Unified Single `Float` Button & Layer Card Styling in PiP:** Removed the extra second `Card` button in `FloatingDock.tsx` so there is one clean `Float` (`Layers` icon) / `Dock` button. Applied the exact `FloatingMiniPad` Layer Card design (`34px` `bg-sidebar` header with grip icon, color dot, editable title, `Aa` collapsed toolbar toggle, Copy `.md`, `X`, and `bg-card` body) to `FloatingPiPContent.tsx` and `src/app/floating/page.tsx`, and upgraded `copyStylesToWindow()` in `src/lib/floating.ts` to clone exact `<link>`/`<style>` nodes and `body.className` into Document PiP windows.
+
+## 2026-12-15 - Seamless Guest Sync, Live Floating Sync & Clean UI (`ab08986`)
+
+### Changed
 - **Seamless Guest Temporary Notes (Zero Time-Bomb UI):** Removed separate `Temp 6m` workspace tab, red countdown badges (`TempCountdown.tsx`), and `#temp` tags. Unauthenticated users simply click **New Note**, and `workspaceActions.ts` + `WorkspaceCoordinator.tsx` silently persist & merge notes via `localStorage` + background IP-scoped `/api/temp/notes` across reloads and tabs, keeping `WorkspaceModal.tsx` focused on the 3 clean access options (**Keyword**, **Email**, **Google**).
 - **Live Bidirectional Floating Sync:** Updated `Editor.tsx`, `FloatingPiPContent.tsx`, `FloatingMiniPad.tsx`, `src/app/floating/page.tsx`, and `workspaceActions.ts` so Zustand updates immediately (`0ms`) and focus guards check `document.hasFocus()` + `mainEditorWrapRef` / `padWrapperRef` with TipTap `{ emitUpdate: false }`, keeping main and floating notes synced live on every keystroke.
 - **Slimmer FIFA-Style Floating UI + Bezelless Card Option:** Updated `openDocumentPiPWindow()` (`disallowReturnToOpener: true`, `340x240`), stripped bulky stacked headers and footers from `FloatingPiPContent.tsx` and `/floating/page.tsx` down to a single 30px strip with collapsed-by-default `Aa` toolbar, and added a desktop `Card` toggle in `FloatingDock.tsx` for 100% bezelless in-app floating via `FloatingMiniPad.tsx`.

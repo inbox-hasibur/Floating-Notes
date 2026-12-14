@@ -4,10 +4,11 @@
 
 ## Section 1: Core Requirements Summary (SRS Checklist)
 
-1. **Slim Always-On-Top Floating Widget & Bezelless Card (`FloatingDock.tsx`):**
-   - Desktop Chromium users shall float any note in a clean OS-level Always-on-Top window (`Document Picture-in-Picture` with `disallowReturnToOpener: true`, 30px single-strip header, default collapsed `Aa` toolbar, note cycling, Copy `.md`).
-   - Desktop users shall also have a 1-click **Bezelless Card** (`Card` button -> `FloatingMiniPad.tsx`) with zero browser `localhost` chrome inside the app, plus `/floating` popup fallback for non-PiP browsers and touch `FloatingMiniPad` on mobile.
-   - Edits in any floating surface and the main editor shall synchronize live in real time (`0ms` Zustand update + `document.hasFocus()` / scoped ref focus guards + `emitUpdate: false`).
+1. **Unified Always-On-Top Floating Widget (`FloatingDock.tsx`):**
+   - Single clean `Float` (`Layers` icon) / `Dock` control in the editor header.
+   - Desktop Chromium users float any note in a true OS-level Always-on-Top window (`Document Picture-in-Picture` with `disallowReturnToOpener: true`, full stylesheet/font cloning, and the clean Layer Card styling: `34px` `bg-sidebar` header, `bg-card` canvas, collapsed `Aa` toolbar by default, note cycling, Copy `.md`).
+   - Non-PiP desktop browsers fall back to `/floating` popup window, and mobile/popup-blocked viewports use `FloatingMiniPad.tsx`.
+   - Edits in any floating surface and the main editor synchronize live in real time (`0ms` Zustand update + `document.hasFocus()` / scoped ref focus guards + `emitUpdate: false`).
 2. **Seamless Guest Temporary Notes + 3 Access Options (`WorkspaceModal.tsx`):**
    - Unauthenticated users clicking **New Note** shall write immediately without timers or extra setup; notes persist across reloads and tabs via `localStorage` + silent IP-scoped background sync (`/api/temp/notes`, 6-min TTL retention).
    - **3 Access Options:** **Keyword (No Password)** for everyday cross-device notes (with privacy warning), **Email + Password**, and **Google OAuth** for private notes, with optional merge of temporary notes.
@@ -30,8 +31,7 @@
 
 **Slim Floating Engine & Live Sync**
 - [x] Instant live bidirectional sync between `Editor.tsx`, `FloatingPiPContent.tsx`, `FloatingMiniPad.tsx`, and `/floating/page.tsx` using `document.hasFocus()` + `mainEditorWrapRef` + `{ emitUpdate: false }`
-- [x] Ultra-slim 30px header in PiP (`disallowReturnToOpener: true`), collapsed `Aa` toolbar by default, and desktop `Card` toggle for 100% bezelless in-app floating
-- [x] Document PiP `<base>` origin injection so KaTeX and Google fonts resolve cleanly inside `about:blank` PiP windows
+- [x] Unified single `Float` (`Layers` icon) button opening Document PiP (`disallowReturnToOpener: true`) with Layer Card styling (`34px` `bg-sidebar` header, `bg-card` body, collapsed `Aa` toolbar) and full `<link>`/`<style>` DOM cloning into PiP windows
 
 **Advanced Editor (Image Paste, Markdown `.md`, LaTeX)**
 - [x] Image paste (`Ctrl+V`), drag/drop, file upload, and client canvas compression (`imageHelper.ts` + `@tiptap/extension-image`)

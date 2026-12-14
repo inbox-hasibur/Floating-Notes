@@ -14,11 +14,12 @@ import { getNoteAccentHex } from '@/lib/noteColors';
 import { updateAndSyncNote } from '@/lib/workspaceActions';
 import FloatingToolbar from './FloatingToolbar';
 import {
+  GripHorizontal,
   ChevronLeft,
   ChevronRight,
   Copy,
   Check,
-  Minimize2,
+  X,
   Type,
 } from 'lucide-react';
 
@@ -50,7 +51,7 @@ export default function FloatingPiPContent({ onDock, pipWindow }: FloatingPiPCon
     content: activeNote?.content || '',
     editorProps: {
       attributes: {
-        class: 'ProseMirror focus:outline-none text-[13.5px] leading-relaxed min-h-[120px]',
+        class: 'ProseMirror focus:outline-none text-[13px] leading-relaxed min-h-[120px]',
       },
       handlePaste: (_view, event) => handleRichPaste(editorRef.current, event),
       handleDrop: (_view, event) => handleRichDrop(editorRef.current, event),
@@ -64,7 +65,6 @@ export default function FloatingPiPContent({ onDock, pipWindow }: FloatingPiPCon
       const html = ed.getHTML();
       const current = useNoteStore.getState().notes.find((n) => n.id === targetId);
       if (current && current.content === html) return;
-      // Instant store update so main editor mirrors keystrokes live
       updateAndSyncNote(targetId, { content: html });
     },
   });
@@ -91,7 +91,7 @@ export default function FloatingPiPContent({ onDock, pipWindow }: FloatingPiPCon
     return (
       <div
         className="h-full w-full flex flex-col items-center justify-center p-4 text-center"
-        style={{ background: 'var(--bg)', color: 'var(--text-muted)' }}
+        style={{ background: 'var(--bg-card)', color: 'var(--text-muted)' }}
       >
         <p className="text-xs mb-3">No active note selected.</p>
         <button
@@ -135,7 +135,7 @@ export default function FloatingPiPContent({ onDock, pipWindow }: FloatingPiPCon
   return (
     <div
       className="h-full w-full flex flex-col overflow-hidden"
-      style={{ background: 'var(--bg)', color: 'var(--text)' }}
+      style={{ background: 'var(--bg-card)', color: 'var(--text)' }}
     >
       <input
         ref={imageInputRef}
@@ -145,12 +145,13 @@ export default function FloatingPiPContent({ onDock, pipWindow }: FloatingPiPCon
         className="hidden"
       />
 
-      {/* Razor-Slim Integrated Strip */}
+      {/* Layer-Card Style Header */}
       <div
-        className="flex items-center justify-between gap-1.5 px-2.5 h-[30px] border-b shrink-0"
+        className="flex items-center justify-between gap-1.5 px-2.5 h-[34px] border-b shrink-0"
         style={{ background: 'var(--bg-sidebar)', borderColor: 'var(--border)' }}
       >
         <div className="flex items-center gap-1.5 min-w-0 flex-1">
+          <GripHorizontal size={13} style={{ color: 'var(--text-muted)' }} className="shrink-0" />
           <span
             className="w-2 h-2 rounded-full shrink-0"
             style={{ background: accentHex }}
@@ -216,11 +217,11 @@ export default function FloatingPiPContent({ onDock, pipWindow }: FloatingPiPCon
           <button
             type="button"
             onClick={onDock}
-            className="p-1 rounded cursor-pointer transition-colors"
+            className="p-1 rounded hover:opacity-80 cursor-pointer transition-colors"
             style={{ color: 'var(--text-muted)' }}
-            title="Dock back to main window"
+            title="Dock note"
           >
-            <Minimize2 size={11.5} />
+            <X size={12} />
           </button>
         </div>
       </div>
@@ -235,8 +236,8 @@ export default function FloatingPiPContent({ onDock, pipWindow }: FloatingPiPCon
         />
       )}
 
-      {/* Clean Minimal Canvas */}
-      <div className="flex-1 overflow-y-auto px-3 py-2">
+      {/* Card Body */}
+      <div className="flex-1 overflow-y-auto px-3 py-2.5">
         <EditorContent editor={editor} />
       </div>
     </div>

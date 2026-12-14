@@ -8,9 +8,9 @@ Floating Notes is a lightweight, responsive note-taking app inspired by floating
 
 ## Key Features
 
-**Always-On-Top Floating & Bezelless Card**
-- **Document Picture-in-Picture (`Float`):** Launches an OS-level always-on-top window with a razor-slim 30px header, collapsible `Aa` formatting bar, note cycle controls, and live keystroke-by-keystroke sync with the main editor.
-- **Bezelless In-App Card (`Card` / Mobile `Float`):** Zero-browser-chrome draggable, corner-resizable floating sticky card inside the viewport, plus `/floating` popup fallback for non-PiP desktop browsers.
+**Always-On-Top Floating Experience**
+- **Document Picture-in-Picture (`Float`):** One click opens an OS-level always-on-top floating card styled cleanly with a 34px header, collapsible `Aa` formatting bar, note cycle controls, and live keystroke sync with the main editor across all desktop apps.
+- **Cross-Browser & Mobile Fallbacks:** Automatically uses a standalone `/floating` popup window on non-PiP desktop browsers and a draggable/collapsible/resizable in-viewport card on mobile screens.
 
 **Zero-Friction Guest Notes & Three Access Options**
 - **Start Writing Immediately:** Click **New Note** without signing in; temporary guest notes stay preserved across reloads and tabs via `localStorage` and silent IP-scoped background sync.

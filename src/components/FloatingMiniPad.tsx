@@ -281,7 +281,7 @@ function FloatingMiniPadInner() {
             />
           )}
 
-          <div className="flex-1 overflow-y-auto px-3 py-2">
+          <div className="flex-1 overflow-y-auto px-3 py-2.5">
             <EditorContent editor={editor} />
           </div>
 

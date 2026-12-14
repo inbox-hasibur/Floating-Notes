@@ -18,9 +18,9 @@ Floating Notes (`FloatNote`) is a responsive, local-first web note-taking applic
    - **Keyword (No Password):** Enter any keyword and press Enter for persistent cross-device everyday notes (`keywordHash`), with live strength indicator and privacy advisories.
    - **Email + Password (Private):** Protected account registration and login (`bcryptjs` Credentials).
    - **Google Auth (Private):** One-click Google OAuth (`GoogleProvider`).
-3. **Slim Always-On-Top Floating & Bezelless Card Modes (`FloatingDock.tsx`):**
-   - **OS-Level Always-On-Top (`Float`):** Launches a slim `Document Picture-in-Picture` window (`disallowReturnToOpener: true`, 30px single-strip header, collapsible `Aa` toolbar defaulting to clean minimal reading mode, note cycling `<` / `>`, Copy `.md`, and live 0ms bidirectional keystroke sync with the main editor). Falls back to `/floating` popup window on non-PiP desktop browsers.
-   - **100% Bezelless In-App Card (`Card` / Mobile `Float`):** Launches `FloatingMiniPad.tsx`, a zero-browser-chrome, draggable, corner-resizable, collapsible floating sticky card directly inside the viewport.
+3. **Unified Floating Experience (`FloatingDock.tsx`):**
+   - **Single `Float` Button (`Layers` icon):** On desktop Chromium, launches a `Document Picture-in-Picture` window (`disallowReturnToOpener: true`, `350x270`) styled cleanly after the Layer Card design (`FloatingPiPContent.tsx`: `34px` header with grip icon, color dot, editable title, note cycling `<` / `>`, `Aa` collapsible toolbar, Copy `.md`, `X` dock, and exact stylesheet/font cloning via `copyStylesToWindow()`) so it floats over all apps with live 0ms bidirectional keystroke sync.
+   - **Cross-Browser & Mobile Fallbacks:** Falls back automatically to `/floating` popup on non-PiP desktop browsers and `FloatingMiniPad.tsx` (draggable, corner-resizable, collapsible) on mobile/popup-blocked viewports.
 4. **Advanced Rich Editor (`editorExtensions.ts`):**
    - Inline image paste (`Ctrl+V`) / drag-drop / upload with client canvas compression (`imageHelper.ts`), smart `.md` paste conversion & raw `MD` editor toggle (`markdownHelper.ts`), and KaTeX LaTeX math (`$...$` & `$$...$$`, `mathExtension.tsx`).
 

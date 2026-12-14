@@ -13,7 +13,7 @@ import { fileToCompressedDataUrl } from '@/lib/imageHelper';
 import { updateCloudNote } from '@/lib/migrate';
 import { getNoteAccentHex } from '@/lib/noteColors';
 import FloatingToolbar from '@/components/FloatingToolbar';
-import { Pin, Type, Copy, Check, X } from 'lucide-react';
+import { GripHorizontal, Pin, Type, Copy, Check, X } from 'lucide-react';
 
 interface StoredNoteItem {
   id: string;
@@ -225,7 +225,7 @@ export default function FloatingPage() {
   return (
     <div
       className="h-screen w-screen flex flex-col overflow-hidden"
-      style={{ background: 'var(--bg)', color: 'var(--text)' }}
+      style={{ background: 'var(--bg-card)', color: 'var(--text)' }}
     >
       <input
         ref={imageInputRef}
@@ -236,10 +236,11 @@ export default function FloatingPage() {
       />
 
       <div
-        className="flex items-center justify-between gap-1.5 px-2.5 h-[30px] border-b shrink-0"
+        className="flex items-center justify-between gap-1.5 px-2.5 h-[34px] border-b shrink-0"
         style={{ background: 'var(--bg-sidebar)', borderColor: 'var(--border)' }}
       >
         <div className="flex items-center gap-1.5 min-w-0 flex-1">
+          <GripHorizontal size={13} style={{ color: 'var(--text-muted)' }} className="shrink-0" />
           <span className="w-2 h-2 rounded-full shrink-0" style={{ background: accentHex }} />
           <input
             type="text"

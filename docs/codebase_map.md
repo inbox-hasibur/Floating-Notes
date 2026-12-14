@@ -271,12 +271,12 @@ flowchart TD
 - **`exporter.ts`:** `htmlToMarkdown()`, `htmlToPlainText()`, `wrapHtml()`, preserving images and LaTeX syntax cleanly.
 
 ### 5.4 Live-Synced Floating Surfaces (`floating.ts`, `FloatingDock.tsx`, `FloatingPiPContent.tsx`, `FloatingMiniPad.tsx`, `floating/page.tsx`)
-- **`FloatingDock.tsx`:** Provides two controls on desktop: **`Card`** (toggles 100% bezelless in-app `FloatingMiniPad`) and **`Float`** (opens Document PiP `340x240` with `disallowReturnToOpener: true`, falling back to `/floating` popup or `FloatingMiniPad` on mobile).
+- **`FloatingDock.tsx`:** Provides a single clean **`Float`** (`Layers` icon) / **`Dock`** button. On desktop Chromium it opens Document PiP (`350x270`, `disallowReturnToOpener: true`), cloning exact `<link>`/`<style>` nodes and `body.className` via `copyStylesToWindow()`. Falls back to `/floating` popup on non-PiP desktop browsers, or `FloatingMiniPad` on mobile/popup-blocked viewports.
 - **Zero-Loop Real-Time Sync:**
   - `Editor.tsx` scopes focus checks via `document.hasFocus() && mainEditorWrapRef.current?.contains(document.activeElement)` and updates TipTap via `editor.commands.setContent(..., { emitUpdate: false })`.
   - `FloatingPiPContent.tsx` checks `pipWindow.document.hasFocus() && pipWindow.document.activeElement?.closest('.ProseMirror')` with `{ emitUpdate: false }`.
   - `FloatingMiniPad.tsx` checks `padWrapperRef.current?.contains(document.activeElement)` with `{ emitUpdate: false }`.
-  - `FloatingPiPContent.tsx`, `FloatingMiniPad.tsx`, and `/floating/page.tsx` default to a slim 30px header with collapsed-by-default `Aa` formatting bar (`FloatingToolbar.tsx`).
+  - `FloatingPiPContent.tsx`, `FloatingMiniPad.tsx`, and `/floating/page.tsx` share the Layer Card styling (`34px` `bg-sidebar` header with grip icon, color dot, `Aa` collapsed toolbar toggle, Copy `.md`, `X`, and `bg-card` body).
 
 ### 5.5 Auth & Keyword APIs (`auth.ts`, `/api/keyword/*`, `/api/notes`, `/api/register`)
 - **`src/lib/auth.ts`:** `resolveAuthSecret()` returns `NEXTAUTH_SECRET` / `AUTH_SECRET` or an ephemeral CSPRNG secret when unset locally so `/api/auth/*` and `/api/notes` return clean `200`/`401` instead of `500`.
@@ -307,7 +307,7 @@ User types in Document PiP (FloatingPiPContent) or Bezelless Card (FloatingMiniP
 ## 7. Known Edge Cases & Quick Extension Guide
 
 ### 7.1 Edge Cases to Keep in Mind
-- **Browser Native Origin Bar in Document PiP:** Chromium browsers always display a thin OS origin strip (e.g. `localhost:3000`) at the top of `documentPictureInPicture` windows for anti-phishing security; `disallowReturnToOpener: true` removes the extra return button, and desktop users can use the **`Card`** button for a 100% bezelless in-app floating note.
+- **Browser Native Origin Bar in Document PiP:** Chromium browsers always display a thin OS origin strip (e.g. `localhost:3000`) at the top of external `documentPictureInPicture` windows for anti-phishing security; `disallowReturnToOpener: true` hides the redundant return-to-tab control while keeping cross-app always-on-top floating working everywhere outside the browser.
 - **Image payload size:** `fileToCompressedDataUrl()` compresses images > 140 KB via `<canvas>` to WebP/JPEG (`maxWidth: 1200`), keeping `localStorage` and MongoDB document sizes compact.
 - **Google OAuth requires env vars:** `WorkspaceModal` checks `getProviders()` and informs the user if `GOOGLE_ID`/`GOOGLE_SECRET` are unset.
 
