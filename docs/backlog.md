@@ -4,95 +4,72 @@
 
 ## Section 1: Core Requirements Summary (SRS Checklist)
 
-1. **Local-First Note Management (`src/store/useNoteStore.ts`, `src/components/Sidebar.tsx`):**
-   - Users shall create, select, inline-rename, and delete notes without signing in.
-   - Notes shall persist locally in browser `localStorage` under `floating-notes-storage`.
-   - Users shall be able to filter/search notes from the sidebar.
-2. **Rich-Text Editing & Formatting (`src/components/Editor.tsx`, `src/app/floating/page.tsx`):**
-   - Users shall edit notes using TipTap with Bold, Italic, Headings (H1/H2), Bullet/Ordered Lists, Blockquotes, Code Blocks, and Undo/Redo (plus Underline in the floating view).
-   - Edits shall auto-save with debouncing without a manual Save button.
-3. **Floating Pop-Out Window & Sync (`src/components/FloatingDock.tsx`, `src/lib/floating.ts`, `src/app/floating/page.tsx`):**
-   - Users shall undock the active note into a separate popup window (`popup=1`) and dock/close it back.
-   - Users shall toggle an always-on-top focus pin (`ON TOP`) in the popup window.
-   - Content edits shall synchronize between the main editor and floating popup via `localStorage`.
-4. **Authentication & Cloud Sync (`src/app/api/register/route.ts`, `src/app/api/auth/[...nextauth]/route.ts`, `src/app/api/notes/route.ts`, `src/lib/migrate.ts`):**
-   - Users shall register and log in with Email + Password (`bcryptjs`) or Google OAuth via NextAuth.
-   - Authenticated users shall migrate local notes to MongoDB and keep notes synced with cloud CRUD endpoints.
-5. **Multi-Format Export (`src/lib/exporter.ts`):**
-   - Users shall download the active note as Markdown (`.md`), Plain Text (`.txt`), or standalone HTML (`.html`).
-6. **Theming & Installable PWA (`src/components/ThemeProvider.tsx`, `src/app/globals.css`, `public/manifest.json`):**
-   - Users shall toggle between Dark mode (default) and Light mode with persisted theme state.
-   - The app shall expose a valid PWA web manifest (`FloatNote`).
-7. **Code Quality & Security (Non-Functional):**
-   - API routes shall validate authentication via NextAuth `getServerSession`, hash passwords with `bcryptjs`, and pass ESLint + TypeScript checks cleanly.
+1. **Always-On-Top Floating Experience (FIFA Score Widget Inspiration):**
+   - Desktop Chromium users shall float any note in a true OS-level Always-on-Top window (`Document Picture-in-Picture`) that stays above all applications, supports dragging/resizing, and edits live (`src/components/FloatingDock.tsx`, `src/components/FloatingPiPContent.tsx`).
+   - Non-PiP desktop browsers shall fall back seamlessly to a standalone `/floating` popup window synced via `BroadcastChannel` + `localStorage`.
+   - Mobile users shall have an in-viewport draggable, collapsible, corner-resizable floating mini-pad (`src/components/FloatingMiniPad.tsx`).
+2. **Zero-Password Keyword Spaces & Private Accounts (`WorkspaceModal.tsx`):**
+   - Users shall enter any unique keyword and press Enter to immediately open/create an unpassworded cloud note space (`POST /api/keyword/session`, `/api/keyword/notes`).
+   - The UI shall clearly advise users that Keyword mode is not password-protected (best for everyday non-sensitive notes) and suggest Email or Google sign-in for sensitive notes.
+   - Users shall also have full private **Email + Password** (`/api/register` + `CredentialsProvider`) and **Google OAuth** (`GoogleProvider`) authentication, plus offline **Local Scratchpad** mode with one-click local-note merge.
+3. **Automatic Cloud Sync & Organization (`workspaceActions.ts`, `useNoteStore.ts`):**
+   - Creating, editing, renaming, pinning, coloring, tagging, and deleting notes shall automatically sync to MongoDB in both `keyword` and `account` modes while updating UI instantaneously.
+   - Users shall filter notes live via Sidebar search across title, plain-text content, and tags.
+4. **Full Responsive Redesign & Dual Themes (`globals.css`, `Sidebar.tsx`, `Editor.tsx`):**
+   - Mobile drawer navigation (`md:hidden` slide-over), `100dvh` viewport sizing, horizontally scrollable toolbar, and balanced Light & Dark color tokens across all views.
+5. **Multi-Format Export & Quality Gates (`exporter.ts`, `core.test.ts`):**
+   - Users shall export notes to `.md`, `.txt`, and `.html` with accurate HTML entity decoding and line-break preservation.
+   - Codebase shall pass unit tests (`npm test`), TypeScript (`tsc --noEmit`), ESLint (`npm run lint`), and Next.js production build (`npm run build`).
 
 ## Section 2: Product Backlog
 
-**Core App, State & Rich-Text Editor**
-- [x] Next.js 16 App Router setup with TypeScript, Tailwind CSS v4, and Geist fonts (`src/app/layout.tsx`, `src/app/globals.css`)
-- [x] Zustand store with `localStorage` persistence (`floating-notes-storage`) for notes CRUD and active note selection (`src/store/useNoteStore.ts`)
-- [x] TipTap editor with `StarterKit`, `Placeholder`, formatting toolbar, Undo/Redo, and 1000ms auto-save (`src/components/Editor.tsx`)
-- [x] Sidebar note list with New Note, inline title rename, delete confirmation, and active note indicator (`src/components/Sidebar.tsx`)
-- [ ] Sidebar search input wired to `useNoteStore.searchQuery` / `setSearchQuery` (state exists in store, UI input not yet rendered)
-- [ ] Tagging and note color picker UI wired to `Note.tags` and `Note.color`
+**Access Modes, Auth & Cloud Backend**
+- [x] Keyword normalization, validation, strength estimator, and generator (`src/lib/keyword.ts`) + SHA-256 cookie/header resolver (`src/lib/keyword-server.ts`)
+- [x] Keyword workspace session API (`POST`/`DELETE /api/keyword/session`) and CRUD API (`/api/keyword/notes`)
+- [x] Unified Mongoose `Note` schema supporting `ownerType: 'user' | 'keyword'`, `keywordHash`, and `isPinned` (`src/models/Note.ts`)
+- [x] Deduplicated `getAuthOptions()` in `src/lib/auth.ts` with dynamic NextAuth handler (`src/app/api/auth/[...nextauth]/route.ts`) and conditional Google OAuth detection
+- [x] Email validation & normalized lowercase storage in `/api/register` and `CredentialsProvider`
+- [x] Unified `src/lib/workspaceActions.ts` + `WorkspaceCoordinator.tsx` for automatic cloud CRUD, local-to-cloud merge, and clean disconnect
+- [ ] Optional per-note password lock or client-side E2E encryption toggle for power users inside private accounts
 
-**Floating Window Engine**
-- [x] `FloatingDock` undock/dock toggle button and popup closed-state polling (`src/components/FloatingDock.tsx`)
-- [x] `openPopupWindow()` and `closeFloatingWindow()` utilities (`src/lib/floating.ts`)
-- [x] Minimal `/floating` popup page with TipTap toolbar (`Underline` included), bidirectional `localStorage` sync, and `ON TOP` focus pin toggle (`src/app/floating/page.tsx`)
-- [ ] Document Picture-in-Picture (PiP) API progressive enhancement or removal/integration of unused `FloatingPopup.tsx` modal
-- [ ] Fix `/floating` URL rewrite (`history.replaceState(..., '/float')`) so reloading the popup window does not 404
+**True Floating Engine**
+- [x] Document Picture-in-Picture (`openDocumentPiPWindow`) with full stylesheet/theme injection and React `createPortal` (`FloatingPiPContent.tsx`)
+- [x] Desktop popup fallback (`/floating`) fixed (removed `/float` 404 rewrite) + `BroadcastChannel` sync + cloud sync support
+- [x] Mobile touch-friendly draggable/resizable/collapsible `FloatingMiniPad.tsx`
 
-**Authentication, Database & Cloud Sync**
-- [x] MongoDB Mongoose (`src/lib/db/mongodb.ts`) and MongoClient (`src/lib/db/mongodbClient.ts`) connection helpers
-- [x] Mongoose `User` (`src/models/User.ts`) and `Note` (`src/models/Note.ts`) schemas
-- [x] NextAuth v4 API route with `GoogleProvider`, `CredentialsProvider`, `MongoDBAdapter`, and JWT session callback (`src/app/api/auth/[...nextauth]/route.ts`, `src/lib/auth.ts`)
-- [x] Email/Password registration endpoint with `bcryptjs` hashing (`src/app/api/register/route.ts`) and Sidebar login/register form (`src/components/Sidebar.tsx`)
-- [x] Authenticated `/api/notes` `GET`, `POST`, `PUT`, `DELETE` endpoints (`src/app/api/notes/route.ts`)
-- [x] Client cloud helper functions (`migrateLocalToCloud`, `fetchCloudNotes`, `syncNoteToCloud`, `deleteCloudNote`) in `src/lib/migrate.ts`
-- [ ] Consolidate duplicate `getAuthOptions()` in `src/lib/auth.ts` and `src/app/api/auth/[...nextauth]/route.ts` and add `password` field to `UserSchema`
-- [ ] Wire `fetchCloudNotes`, `syncNoteToCloud`, and `deleteCloudNote` into `Sidebar` / `Editor` / `useNoteStore` for live cloud-backed editing and post-migration store refresh
-- [ ] Add Google Sign-In button inside `Sidebar.tsx` auth modal (provider is configured in backend, no UI trigger currently rendered)
+**UI/UX Redesign, Editor & Export**
+- [x] Balanced Light & Dark CSS variables in `src/app/globals.css` (removed hardcoded dark hex overrides in `Editor.tsx`)
+- [x] Responsive mobile Sidebar drawer + search input + pin/color/tag card metadata (`src/components/Sidebar.tsx`)
+- [x] 3-tab `WorkspaceModal.tsx` (Keyword with privacy advisory, Email Login/Register, Google OAuth)
+- [x] Calm redesigned `Editor.tsx` with welcome screen, title editing, tag pills, color picker, pin toggle, scrollable toolbar (including `Underline`), and live word/character counter
+- [x] Fixed `htmlToMarkdown` entity decoding and `htmlToPlainText` newline handling in `src/lib/exporter.ts`
+- [x] `.env.example`, unit test suite (`src/lib/core.test.ts`), and clean `npm test` / `tsc` / `eslint` / `next build` passes
 
-**Export, Theme, PWA & Hardening**
-- [x] Client-side Markdown, Plain Text, and HTML export (`src/lib/exporter.ts`)
-- [x] Dark/Light theme toggle via `next-themes` and CSS variables (`src/components/ThemeProvider.tsx`, `src/app/globals.css`)
-- [x] PWA manifest (`public/manifest.json`) and sitemap (`src/app/sitemap.ts`)
-- [ ] Fix HTML entity decode replacements in `src/lib/exporter.ts` (`htmlToMarkdown`) and replace hardcoded dark classes in `src/components/Editor.tsx` with theme CSS variables
-- [ ] Add `.env.example`, API input validation, rate limiting, and automated test suite
+**Future Enhancements**
+- [ ] Keyboard shortcut palette (`Ctrl+K` quick switcher / search focus)
+- [ ] Drag-and-drop note ordering or folder/collection grouping
+- [ ] Offline IndexedDB queue for automatic retry of cloud edits made while temporarily offline
 
 ## Section 3: Sprint-Wise Feature Tracker
 
-### Sprint 1 - Project Initialization & Database Foundation `[x]`
-- [x] Initialize Next.js 16 App Router + TypeScript + Tailwind CSS v4 configuration
-- [x] Set up MongoDB connection helpers (`src/lib/db/mongodb.ts`, `src/lib/db/mongodbClient.ts`)
-- [x] Define `User` (`src/models/User.ts`) and `Note` (`src/models/Note.ts`) Mongoose models and NextAuth session type augmentation (`src/types/next-auth.d.ts`)
+### Sprints 1 to 5 - Original Prototype Baseline `[x]`
+- [x] Next.js 16 App Router scaffold, MongoDB Mongoose/Client connectors, Zustand `useNoteStore`, TipTap editor, initial `/floating` popup, `/api/notes`, `/api/register`, exporter, and PWA manifest.
 
-### Sprint 2 - Rich-Text Editor, Zustand Store & Sidebar `[x]`
-- [x] Build `useNoteStore` with Zustand `persist` (`floating-notes-storage`)
-- [x] Build `Sidebar` note creation and note selection list
-- [x] Build `Editor` with TipTap `StarterKit` + `Placeholder` and fix SSR hydration mismatch
+### Sprint 6 - Keyword Workspaces, Auth Deduplication & Cloud Sync Engine `[x]`
+- [x] Built `src/lib/keyword.ts`, `src/lib/keyword-server.ts`, `src/lib/note-mapper.ts`, `/api/keyword/session`, and `/api/keyword/notes`.
+- [x] Extended `Note` and `User` schemas (`ownerType`, `keywordHash`, `isPinned`, `password` optional field) while preserving backward compatibility with existing user notes.
+- [x] Consolidated NextAuth config in `src/lib/auth.ts`, removed top-level `await` from `[...nextauth]/route.ts`, and hardened partial `PUT /api/notes` updates.
+- [x] Created `src/lib/workspaceActions.ts`, `src/components/WorkspaceCoordinator.tsx`, and partialized Zustand persistence (`floating-notes-storage`).
 
-### Sprint 3 - Floating Dock Engine & Pop-Out Window `[x]`
-- [x] Build `FloatingDock` button and `openPopupWindow` / `closeFloatingWindow` helpers (`src/lib/floating.ts`)
-- [x] Create `/floating` route (`src/app/floating/page.tsx`) with minimal chrome and bidirectional `localStorage` sync
+### Sprint 7 - Always-On-Top Document PiP, Popup & Mobile Floating Engine `[x]`
+- [x] Added `openDocumentPiPWindow()` with style/theme cloning and React `createPortal` (`FloatingPiPContent.tsx`).
+- [x] Added `BroadcastChannel` real-time cross-window sync (`src/lib/floating.ts`) and fixed `/floating/page.tsx` refresh 404 + dual-theme styling.
+- [x] Built touch-friendly draggable/resizable/collapsible `FloatingMiniPad.tsx` for mobile/fallback viewports and replaced unmounted `FloatingPopup.tsx`.
 
-### Sprint 4 - Cloud Sync, Exporter & Auth `[x]`
-- [x] Implement `/api/notes` (`GET`, `POST`, `PUT`, `DELETE`) protected by `getServerSession`
-- [x] Implement `src/lib/migrate.ts` (`migrateLocalToCloud`, `fetchCloudNotes`, `syncNoteToCloud`, `deleteCloudNote`)
-- [x] Implement `src/lib/exporter.ts` for `.md`, `.txt`, and `.html` downloads
-- [x] Wrap app in `AuthProvider` (`SessionProvider`)
+### Sprint 8 - Full Responsive UI/UX Redesign & Export Fixes `[x]`
+- [x] Redesigned `globals.css`, `Sidebar.tsx`, `Editor.tsx`, and `WorkspaceModal.tsx` with 3-mode access UI, privacy advisory, live search, tags, colors, pinning, mobile drawer, and scrollable toolbar.
+- [x] Fixed HTML entity decoding and plain-text line breaks in `src/lib/exporter.ts`.
 
-### Sprint 5 - Dual Themes, PWA, Toolbar Polish & Email Auth `[x]`
-- [x] Add `ThemeProvider` (`next-themes`) and Light/Dark CSS variable palette (`src/app/globals.css`)
-- [x] Add PWA `public/manifest.json` and metadata linking in `src/app/layout.tsx`
-- [x] Add formatting toolbar with Undo/Redo in `Editor.tsx` and slim formatting toolbar + Pin (`ON TOP`) in `src/app/floating/page.tsx`
-- [x] Add `/api/register` endpoint and Sidebar Login/Register form with `CredentialsProvider`
-- [x] Add inline note rename (`Pencil`) and delete confirmation (`Trash2`) in `Sidebar.tsx`
-
-### Sprint 6 - Search UI, Live Cloud Sync & Stabilization `[ ]`
-- [ ] Add sidebar search input wired to `searchQuery` / `setSearchQuery`
-- [ ] Connect `fetchCloudNotes`, `syncNoteToCloud`, and `deleteCloudNote` so cloud notes stay synchronized on load/edit/delete (not only manual one-way migration)
-- [ ] Deduplicate `getAuthOptions()` between `src/lib/auth.ts` and `src/app/api/auth/[...nextauth]/route.ts`, and guard `PUT /api/notes` partial field updates
-- [ ] Fix `htmlToMarkdown` entity decoding in `src/lib/exporter.ts`, Light mode contrast in `Editor.tsx`, and `/floating` `replaceState` reload behavior
-- [ ] Add Google OAuth button in `Sidebar.tsx`, remove/integrate unused `FloatingPopup.tsx`, and add `.env.example` + automated tests
+### Sprint 9 - Automated Tests, Build Verification & Docs Sync `[x]`
+- [x] Added `.env.example`, updated `.gitignore`, and created `src/lib/core.test.ts` (`npm test` passing 7/7 tests).
+- [x] Verified `npx.cmd tsc --noEmit`, `npm.cmd run lint`, and `npm.cmd run build` pass with zero errors or warnings.

@@ -1,20 +1,219 @@
-import { Note } from '@/store/useNoteStore';
+import type { Note, NoteColor } from '@/store/useNoteStore';
 
-interface CloudNote {
-  _id: string;
+export type CloudMode = 'account' | 'keyword';
+
+export interface CloudNote {
+  id?: string;
+  _id?: string;
   title: string;
   content: string;
   tags: string[];
   color: string;
-  updatedAt: string;
+  isPinned?: boolean;
+  updatedAt: number | string;
+}
+
+const VALID_COLORS = new Set<NoteColor>(['default', 'blue', 'emerald', 'amber', 'rose', 'violet']);
+
+function normalizeCloudNote(raw: CloudNote): Note {
+  const id = raw.id || (raw._id ? String(raw._id) : `cloud-${Date.now()}`);
+  const color = VALID_COLORS.has(raw.color as NoteColor) ? (raw.color as NoteColor) : 'default';
+  const updatedAt =
+    typeof raw.updatedAt === 'number'
+      ? raw.updatedAt
+      : raw.updatedAt
+        ? new Date(raw.updatedAt).getTime()
+        : Date.now();
+
+  return {
+    id,
+    title: raw.title || 'Untitled',
+    content: raw.content || '',
+    tags: Array.isArray(raw.tags) ? raw.tags : [],
+    color,
+    isPinned: Boolean(raw.isPinned),
+    updatedAt: Number.isFinite(updatedAt) ? updatedAt : Date.now(),
+  };
+}
+
+function getEndpoint(mode: CloudMode): string {
+  return mode === 'keyword' ? '/api/keyword/notes' : '/api/notes';
+}
+
+function buildHeaders(mode: CloudMode, keyword?: string, json = false): HeadersInit {
+  const headers: Record<string, string> = {};
+  if (json) headers['Content-Type'] = 'application/json';
+  if (mode === 'keyword' && keyword) {
+    headers['x-floatnote-keyword'] = encodeURIComponent(keyword);
+  }
+  return headers;
 }
 
 /**
- * Merge local notes into the cloud database upon login.
- * Returns the merged cloud notes array.
+ * Open/validate a keyword workspace on the server (sets keyword session cookie).
  */
-export async function migrateLocalToCloud(): Promise<CloudNote[]> {
-  // 1. Get local notes from Zustand's localStorage
+export async function enterKeywordSession(keyword: string): Promise<{
+  ok: boolean;
+  keyword?: string;
+  noteCount?: number;
+  error?: string;
+}> {
+  try {
+    const res = await fetch('/api/keyword/session', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ keyword }),
+    });
+    const data = await res.json();
+    if (!res.ok) {
+      return { ok: false, error: data.error || 'Could not open keyword workspace.' };
+    }
+    return {
+      ok: true,
+      keyword: data.keyword,
+      noteCount: data.noteCount ?? 0,
+    };
+  } catch {
+    return { ok: false, error: 'Network error while opening keyword workspace.' };
+  }
+}
+
+/**
+ * Clear the active keyword session cookie.
+ */
+export async function clearKeywordSession(): Promise<void> {
+  try {
+    await fetch('/api/keyword/session', { method: 'DELETE' });
+  } catch {}
+}
+
+/**
+ * Fetch all notes from either the signed-in account or active keyword space.
+ */
+export async function fetchWorkspaceNotes(
+  mode: CloudMode,
+  keyword?: string
+): Promise<{ ok: boolean; notes: Note[]; error?: string }> {
+  try {
+    const res = await fetch(getEndpoint(mode), {
+      headers: buildHeaders(mode, keyword),
+      cache: 'no-store',
+    });
+    if (!res.ok) {
+      const data = await res.json().catch(() => ({}));
+      return { ok: false, notes: [], error: data.error || 'Failed to load cloud notes.' };
+    }
+    const data = await res.json();
+    const notes = Array.isArray(data.notes) ? data.notes.map(normalizeCloudNote) : [];
+    return { ok: true, notes };
+  } catch {
+    return { ok: false, notes: [], error: 'Network error loading cloud notes.' };
+  }
+}
+
+/**
+ * Bulk-push local scratchpad notes into a cloud workspace, then return the full list.
+ */
+export async function pushLocalNotesToWorkspace(
+  localNotes: Note[],
+  mode: CloudMode,
+  keyword?: string
+): Promise<{ ok: boolean; notes: Note[]; error?: string }> {
+  try {
+    if (localNotes.length > 0) {
+      const res = await fetch(getEndpoint(mode), {
+        method: 'POST',
+        headers: buildHeaders(mode, keyword, true),
+        body: JSON.stringify({
+          notes: localNotes.map((n) => ({
+            title: n.title || 'Untitled',
+            content: n.content || '',
+            tags: n.tags || [],
+            color: n.color || 'default',
+            isPinned: Boolean(n.isPinned),
+          })),
+        }),
+      });
+      if (!res.ok) {
+        const data = await res.json().catch(() => ({}));
+        return { ok: false, notes: [], error: data.error || 'Failed to sync local notes.' };
+      }
+    }
+
+    return fetchWorkspaceNotes(mode, keyword);
+  } catch {
+    return { ok: false, notes: [], error: 'Network error syncing local notes.' };
+  }
+}
+
+/**
+ * Create a single note in the active cloud workspace.
+ */
+export async function createCloudNote(
+  note: Pick<Note, 'title' | 'content' | 'tags' | 'color' | 'isPinned'>,
+  mode: CloudMode,
+  keyword?: string
+): Promise<Note | null> {
+  try {
+    const res = await fetch(getEndpoint(mode), {
+      method: 'POST',
+      headers: buildHeaders(mode, keyword, true),
+      body: JSON.stringify(note),
+    });
+    if (!res.ok) return null;
+    const data = await res.json();
+    return data.note ? normalizeCloudNote(data.note) : null;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Sync updates for an existing cloud note.
+ */
+export async function updateCloudNote(
+  id: string,
+  updates: Partial<Pick<Note, 'title' | 'content' | 'tags' | 'color' | 'isPinned'>>,
+  mode: CloudMode,
+  keyword?: string
+): Promise<Note | null> {
+  try {
+    const res = await fetch(getEndpoint(mode), {
+      method: 'PUT',
+      headers: buildHeaders(mode, keyword, true),
+      body: JSON.stringify({ id, ...updates }),
+    });
+    if (!res.ok) return null;
+    const data = await res.json();
+    return data.note ? normalizeCloudNote(data.note) : null;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Delete a note from the active cloud workspace.
+ */
+export async function deleteCloudNoteByMode(
+  id: string,
+  mode: CloudMode,
+  keyword?: string
+): Promise<boolean> {
+  try {
+    const res = await fetch(`${getEndpoint(mode)}?id=${encodeURIComponent(id)}`, {
+      method: 'DELETE',
+      headers: buildHeaders(mode, keyword),
+    });
+    return res.ok;
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * Legacy helper preserved for compatibility: merges localStorage notes into account cloud.
+ */
+export async function migrateLocalToCloud(): Promise<Note[]> {
   const stored = localStorage.getItem('floating-notes-storage');
   if (!stored) return [];
 
@@ -26,89 +225,24 @@ export async function migrateLocalToCloud(): Promise<CloudNote[]> {
     return [];
   }
 
-  if (localNotes.length === 0) {
-    // No local notes — just fetch cloud notes
-    return fetchCloudNotes();
-  }
-
-  // 2. Push each local note to the cloud
-  const uploadPromises = localNotes.map((note) =>
-    fetch('/api/notes', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        title: note.title || 'Untitled Note',
-        content: note.content || '',
-        tags: [],
-        color: 'default',
-      }),
-    }).then((res) => res.json())
-  );
-
-  await Promise.all(uploadPromises);
-
-  // 3. Clear local notes after successful migration
-  try {
-    const parsed = JSON.parse(stored);
-    if (parsed?.state) {
-      parsed.state.notes = [];
-      parsed.state.activeNoteId = null;
-      localStorage.setItem('floating-notes-storage', JSON.stringify(parsed));
-    }
-  } catch {}
-
-  // 4. Fetch and return all cloud notes
-  return fetchCloudNotes();
+  const result = await pushLocalNotesToWorkspace(localNotes, 'account');
+  return result.notes;
 }
 
-/**
- * Fetch all notes from the cloud for the logged-in user.
- */
-export async function fetchCloudNotes(): Promise<CloudNote[]> {
-  try {
-    const res = await fetch('/api/notes');
-    if (!res.ok) return [];
-    const data = await res.json();
-    return data.notes || [];
-  } catch {
-    return [];
-  }
+export async function fetchCloudNotes(): Promise<Note[]> {
+  const result = await fetchWorkspaceNotes('account');
+  return result.notes;
 }
 
-/**
- * Sync a single note update to the cloud.
- */
 export async function syncNoteToCloud(note: {
   id: string;
   title: string;
   content: string;
 }): Promise<boolean> {
-  try {
-    const res = await fetch('/api/notes', {
-      method: 'PUT',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        id: note.id,
-        title: note.title,
-        content: note.content,
-      }),
-    });
-    return res.ok;
-  } catch {
-    return false;
-  }
+  const updated = await updateCloudNote(note.id, { title: note.title, content: note.content }, 'account');
+  return Boolean(updated);
 }
 
-/**
- * Delete a note from the cloud.
- */
 export async function deleteCloudNote(id: string): Promise<boolean> {
-  try {
-    const res = await fetch(`/api/notes?id=${id}`, {
-      method: 'DELETE',
-    });
-    return res.ok;
-  } catch {
-    return false;
-  }
+  return deleteCloudNoteByMode(id, 'account');
 }

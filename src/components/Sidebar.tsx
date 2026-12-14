@@ -1,24 +1,69 @@
 'use client';
 
-import { useState, useRef, useEffect } from 'react';
+import { useState, useRef, useEffect, useMemo, useSyncExternalStore } from 'react';
 import { useNoteStore } from '@/store/useNoteStore';
-import { useSession, signIn, signOut } from 'next-auth/react';
-import { migrateLocalToCloud } from '@/lib/migrate';
+import { useSession } from 'next-auth/react';
 import { useTheme } from 'next-themes';
-import { Plus, LogIn, LogOut, Cloud, Loader2, Sun, Moon, Mail, Lock, UserPlus, Pencil, Trash2 } from 'lucide-react';
+import { htmlToPlainText } from '@/lib/exporter';
+import { getNoteAccentHex } from '@/lib/noteColors';
+import {
+  createAndSyncNote,
+  deleteAndSyncNote,
+  refreshActiveCloudWorkspace,
+  updateAndSyncNote,
+} from '@/lib/workspaceActions';
+import {
+  Plus,
+  Search,
+  Sun,
+  Moon,
+  Pencil,
+  Trash2,
+  Pin,
+  KeyRound,
+  ShieldCheck,
+  Laptop,
+  RefreshCw,
+  X,
+  PictureInPicture2,
+} from 'lucide-react';
+
+function formatRelativeTime(ts: number): string {
+  const diffSec = Math.max(0, Math.floor((Date.now() - ts) / 1000));
+  if (diffSec < 60) return 'Just now';
+  const diffMin = Math.floor(diffSec / 60);
+  if (diffMin < 60) return `${diffMin}m ago`;
+  const diffHr = Math.floor(diffMin / 60);
+  if (diffHr < 24) return `${diffHr}h ago`;
+  const diffDay = Math.floor(diffHr / 24);
+  if (diffDay < 7) return `${diffDay}d ago`;
+  return new Date(ts).toLocaleDateString();
+}
 
 export default function Sidebar() {
-  const { notes, activeNoteId, addNote, updateNote, deleteNote, setActiveNoteId, floatingWindowOpen } = useNoteStore();
+  const {
+    notes,
+    activeNoteId,
+    searchQuery,
+    workspaceMode,
+    activeKeyword,
+    floatingWindowOpen,
+    mobileFloatingOpen,
+    mobileSidebarOpen,
+    syncStatus,
+    setActiveNoteId,
+    setSearchQuery,
+    setMobileSidebarOpen,
+    setWorkspaceModalOpen,
+  } = useNoteStore();
+
   const { data: session, status } = useSession();
   const { theme, setTheme } = useTheme();
-  const [syncing, setSyncing] = useState(false);
-  const [syncMsg, setSyncMsg] = useState('');
-  const [showAuth, setShowAuth] = useState(false);
-  const [isRegister, setIsRegister] = useState(false);
-  const [email, setEmail] = useState('');
-  const [password, setPassword] = useState('');
-  const [name, setName] = useState('');
-  const [error, setError] = useState('');
+  const mounted = useSyncExternalStore(
+    () => () => {},
+    () => true,
+    () => false
+  );
   const [editingTitleId, setEditingTitleId] = useState<string | null>(null);
   const [editTitle, setEditTitle] = useState('');
   const editInputRef = useRef<HTMLInputElement>(null);
@@ -37,7 +82,7 @@ export default function Sidebar() {
 
   const saveTitle = () => {
     if (editingTitleId && editTitle.trim()) {
-      updateNote(editingTitleId, { title: editTitle.trim() });
+      updateAndSyncNote(editingTitleId, { title: editTitle.trim() }, true);
     }
     setEditingTitleId(null);
     setEditTitle('');
@@ -53,217 +98,382 @@ export default function Sidebar() {
     }
   };
 
-  const handleSync = async () => {
-    setSyncing(true);
-    setSyncMsg('Syncing...');
-    try {
-      const cloudNotes = await migrateLocalToCloud();
-      setSyncMsg(cloudNotes.length > 0 ? `Merged ${cloudNotes.length} notes` : 'All synced');
-    } catch {
-      setSyncMsg('Sync failed');
-    }
-    setSyncing(false);
-    setTimeout(() => setSyncMsg(''), 3000);
+  const filteredNotes = useMemo(() => {
+    const q = searchQuery.trim().toLowerCase();
+    const list = q
+      ? notes.filter((n) => {
+          const titleMatch = (n.title || '').toLowerCase().includes(q);
+          const bodyMatch = htmlToPlainText(n.content || '').toLowerCase().includes(q);
+          const tagMatch = (n.tags || []).some((t) => t.toLowerCase().includes(q));
+          return titleMatch || bodyMatch || tagMatch;
+        })
+      : notes;
+
+    return [...list].sort((a, b) => {
+      if (Boolean(a.isPinned) !== Boolean(b.isPinned)) {
+        return a.isPinned ? -1 : 1;
+      }
+      return (b.updatedAt || 0) - (a.updatedAt || 0);
+    });
+  }, [notes, searchQuery]);
+
+  const handleNewNote = async () => {
+    await createAndSyncNote();
+    setMobileSidebarOpen(false);
   };
 
-  const handleEmailAuth = async (e: React.FormEvent) => {
-    e.preventDefault();
-    setError('');
-
-    if (isRegister) {
-      const res = await fetch('/api/register', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ email, password, name }),
-      });
-      const data = await res.json();
-      if (!res.ok) {
-        setError(data.error || 'Registration failed');
-        return;
-      }
-      await signIn('credentials', { email, password, redirect: false });
-    } else {
-      const res = await signIn('credentials', { email, password, redirect: false });
-      if (res?.error) {
-        setError('Invalid email or password');
-      }
-    }
-    setShowAuth(false);
-    setEmail('');
-    setPassword('');
-    setName('');
-  };
-
-  const isAuthenticated = status === 'authenticated';
+  const isCloudMode = workspaceMode === 'keyword' || workspaceMode === 'account' || status === 'authenticated';
 
   return (
-    <aside className="w-56 h-full flex flex-col border-r" style={{ background: 'var(--bg-sidebar)', borderColor: 'var(--border)' }}>
-      {/* Header */}
-      <div className="px-3 py-3 flex items-center justify-between border-b" style={{ borderColor: 'var(--border)' }}>
-        <h1 className="font-semibold text-sm tracking-wide" style={{ color: 'var(--text)' }}>FloatNote</h1>
-        <div className="flex items-center gap-1">
-          {floatingWindowOpen && (
-            <span className="text-[9px] px-1.5 py-0.5 rounded-full border" style={{ color: '#3b82f6', borderColor: '#3b82f680', background: '#3b82f610' }}>
-              ●
+    <>
+      {/* Mobile Backdrop */}
+      {mobileSidebarOpen && (
+        <div
+          className="fixed inset-0 z-30 bg-black/50 backdrop-blur-[2px] md:hidden"
+          onClick={() => setMobileSidebarOpen(false)}
+        />
+      )}
+
+      <aside
+        className={`fixed inset-y-0 left-0 z-40 w-[280px] md:w-72 md:static flex flex-col border-r transition-transform duration-200 ease-out ${
+          mobileSidebarOpen ? 'translate-x-0' : '-translate-x-full md:translate-x-0'
+        }`}
+        style={{ background: 'var(--bg-sidebar)', borderColor: 'var(--border)' }}
+      >
+        {/* Top Brand Row */}
+        <div
+          className="px-3.5 py-3 flex items-center justify-between border-b shrink-0"
+          style={{ borderColor: 'var(--border)' }}
+        >
+          <div className="flex items-center gap-2">
+            <span
+              className="w-7 h-7 rounded-lg flex items-center justify-center text-white shrink-0"
+              style={{ background: 'var(--accent)' }}
+            >
+              <PictureInPicture2 size={15} />
             </span>
-          )}
-          <button onClick={() => setTheme(theme === 'dark' ? 'light' : 'dark')} className="p-1 rounded transition-colors" style={{ color: 'var(--text-muted)' }}
-            onMouseEnter={(e) => e.currentTarget.style.color = 'var(--text)'}
-            onMouseLeave={(e) => e.currentTarget.style.color = 'var(--text-muted)'}>
-            {theme === 'dark' ? <Sun size={14} /> : <Moon size={14} />}
-          </button>
-        </div>
-      </div>
-
-      {/* Actions */}
-      <div className="p-2.5 space-y-1.5">
-        <button onClick={addNote} className="w-full flex items-center justify-center gap-1.5 text-white py-1.5 rounded text-sm font-medium transition-colors active:scale-95"
-          style={{ background: 'var(--accent)' }}
-          onMouseEnter={(e) => e.currentTarget.style.background = 'var(--accent-hover)'}
-          onMouseLeave={(e) => e.currentTarget.style.background = 'var(--accent)'}>
-          <Plus size={14} /> New Note
-        </button>
-        {isAuthenticated && (
-          <button onClick={handleSync} disabled={syncing} className="w-full flex items-center justify-center gap-1.5 py-1.5 rounded text-sm transition-colors disabled:opacity-50"
-            style={{ background: 'var(--bg-card)', color: 'var(--text-muted)' }}>
-            {syncing ? <Loader2 size={13} className="animate-spin" /> : <Cloud size={13} />}
-            <span>{syncMsg || 'Sync'}</span>
-          </button>
-        )}
-      </div>
-
-      {/* Note list */}
-      <div className="flex-1 overflow-y-auto px-2">
-        {notes.length === 0 ? (
-          <p className="text-xs text-center mt-8" style={{ color: 'var(--text-muted)' }}>No notes yet</p>
-        ) : (
-          <ul className="space-y-0.5">
-            {notes.map((note) => (
-              <li key={note.id}>
-                <button onClick={() => { if (editingTitleId !== note.id) setActiveNoteId(note.id); }}
-                  className="w-full text-left px-2.5 py-1.5 rounded text-sm flex items-center gap-1.5 transition-colors group"
-                  style={{
-                    background: activeNoteId === note.id ? 'var(--bg-card)' : 'transparent',
-                    color: activeNoteId === note.id ? 'var(--text)' : 'var(--text-muted)',
-                  }}
-                  onMouseEnter={(e) => { if (activeNoteId !== note.id) e.currentTarget.style.background = 'var(--bg-alt)'; }}
-                  onMouseLeave={(e) => { if (activeNoteId !== note.id) e.currentTarget.style.background = 'transparent'; }}>
-                  {editingTitleId === note.id ? (
-                    <input
-                      ref={editInputRef}
-                      type="text"
-                      value={editTitle}
-                      onChange={(e) => setEditTitle(e.target.value)}
-                      onBlur={saveTitle}
-                      onKeyDown={handleTitleKeyDown}
-                      onClick={(e) => e.stopPropagation()}
-                      className="flex-1 bg-transparent text-xs outline-none border-b border-blue-500 px-0 py-0"
-                      style={{ color: 'var(--text)' }}
-                    />
-                  ) : (
-                    <span className="flex-1 truncate text-left">{note.title || 'Note'}</span>
-                  )}
-                  <button
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      startEditing(note.id, note.title || 'Note');
-                    }}
-                    className="p-0.5 rounded opacity-0 group-hover:opacity-100 transition-opacity flex-shrink-0"
-                    style={{ color: 'var(--text-muted)' }}
-                    onMouseEnter={(e) => e.currentTarget.style.color = 'var(--text)'}
-                    onMouseLeave={(e) => e.currentTarget.style.color = 'var(--text-muted)'}
-                  >
-                    <Pencil size={10} />
-                  </button>
-                  <button
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      if (confirm('Delete this note?')) {
-                        deleteNote(note.id);
-                      }
-                    }}
-                    className="p-0.5 rounded opacity-0 group-hover:opacity-100 transition-opacity flex-shrink-0"
-                    style={{ color: 'var(--text-muted)' }}
-                    onMouseEnter={(e) => e.currentTarget.style.color = '#ef4444'}
-                    onMouseLeave={(e) => e.currentTarget.style.color = 'var(--text-muted)'}
-                  >
-                    <Trash2 size={10} />
-                  </button>
-                  {floatingWindowOpen && activeNoteId === note.id && (
-                    <span style={{ color: '#3b82f6', fontSize: 10, flexShrink: 0 }}>↗</span>
-                  )}
-                </button>
-              </li>
-            ))}
-          </ul>
-        )}
-      </div>
-
-      {/* Bottom: auth */}
-      <div className="px-2.5 py-2 border-t space-y-1.5" style={{ borderColor: 'var(--border)' }}>
-        <p className="text-[10px] text-center" style={{ color: 'var(--text-muted)' }}>
-          {notes.length} note{notes.length !== 1 ? 's' : ''}
-        </p>
-
-        {!showAuth ? (
-          isAuthenticated ? (
-            <div className="flex items-center gap-2 px-1">
-              {session?.user?.image && <img src={session.user.image} alt="" className="w-5 h-5 rounded-full" />}
-              <span className="text-xs truncate flex-1" style={{ color: 'var(--text-muted)' }}>
-                {session?.user?.name || session?.user?.email}
+            <div>
+              <h1 className="font-bold text-sm tracking-tight leading-none" style={{ color: 'var(--text)' }}>
+                FloatNote
+              </h1>
+              <span className="text-[10px]" style={{ color: 'var(--text-muted)' }}>
+                Always-on-top notes
               </span>
-              <button onClick={() => signOut()} className="p-1 rounded transition-colors" style={{ color: 'var(--text-muted)' }}
-                onMouseEnter={(e) => e.currentTarget.style.color = '#ef4444'}
-                onMouseLeave={(e) => e.currentTarget.style.color = 'var(--text-muted)'}>
-                <LogOut size={13} />
+            </div>
+          </div>
+
+          <div className="flex items-center gap-1">
+            {mounted && (
+              <button
+                type="button"
+                onClick={() => setTheme(theme === 'dark' ? 'light' : 'dark')}
+                className="p-2 rounded-lg transition-colors cursor-pointer"
+                style={{ color: 'var(--text-muted)' }}
+                aria-label="Toggle theme"
+                title={theme === 'dark' ? 'Switch to Light theme' : 'Switch to Dark theme'}
+              >
+                {theme === 'dark' ? <Sun size={15} /> : <Moon size={15} />}
               </button>
+            )}
+            <button
+              type="button"
+              onClick={() => setMobileSidebarOpen(false)}
+              className="p-2 rounded-lg md:hidden cursor-pointer"
+              style={{ color: 'var(--text-muted)' }}
+              aria-label="Close sidebar"
+            >
+              <X size={16} />
+            </button>
+          </div>
+        </div>
+
+        {/* Workspace Switcher Pill */}
+        <div className="px-3 pt-3 pb-2 space-y-2 shrink-0">
+          <button
+            type="button"
+            onClick={() => setWorkspaceModalOpen(true)}
+            className="w-full flex items-center justify-between gap-2 px-3 py-2 rounded-xl text-left transition-colors cursor-pointer"
+            style={{
+              background: 'var(--bg-alt)',
+              border: '1px solid var(--border)',
+            }}
+            title="Switch between Local, Keyword, Email, or Google workspace"
+          >
+            <div className="flex items-center gap-2 min-w-0">
+              {status === 'authenticated' || workspaceMode === 'account' ? (
+                <ShieldCheck size={15} style={{ color: 'var(--success)' }} className="shrink-0" />
+              ) : workspaceMode === 'keyword' ? (
+                <KeyRound size={15} style={{ color: 'var(--warn)' }} className="shrink-0" />
+              ) : (
+                <Laptop size={15} style={{ color: 'var(--text-muted)' }} className="shrink-0" />
+              )}
+              <div className="min-w-0">
+                <div className="text-xs font-semibold truncate" style={{ color: 'var(--text)' }}>
+                  {status === 'authenticated'
+                    ? session?.user?.name || session?.user?.email || 'Account'
+                    : workspaceMode === 'keyword'
+                      ? `Keyword: ${activeKeyword}`
+                      : 'Local Scratchpad'}
+                </div>
+                <div className="text-[10px] truncate" style={{ color: 'var(--text-muted)' }}>
+                  {status === 'authenticated'
+                    ? 'Private cloud sync'
+                    : workspaceMode === 'keyword'
+                      ? 'Everyday notes (no password)'
+                      : 'Tap for Keyword / Sign In'}
+                </div>
+              </div>
+            </div>
+            <span
+              className="text-[10px] font-medium px-2 py-0.5 rounded-md shrink-0"
+              style={{ background: 'var(--bg-card)', color: 'var(--accent)', border: '1px solid var(--border)' }}
+            >
+              Switch
+            </span>
+          </button>
+
+          {/* Primary Actions */}
+          <div className="flex items-center gap-1.5">
+            <button
+              type="button"
+              onClick={handleNewNote}
+              className="flex-1 flex items-center justify-center gap-1.5 text-white py-2 rounded-xl text-xs font-semibold transition-opacity hover:opacity-95 active:scale-[0.99] cursor-pointer"
+              style={{ background: 'var(--accent)' }}
+            >
+              <Plus size={14} />
+              New Note
+            </button>
+
+            {isCloudMode && (
+              <button
+                type="button"
+                onClick={() => void refreshActiveCloudWorkspace()}
+                disabled={syncStatus === 'syncing'}
+                className="p-2 rounded-xl transition-colors cursor-pointer disabled:opacity-50"
+                style={{
+                  background: 'var(--bg-alt)',
+                  border: '1px solid var(--border)',
+                  color: 'var(--text-muted)',
+                }}
+                title="Refresh cloud notes"
+                aria-label="Refresh cloud notes"
+              >
+                <RefreshCw size={14} className={syncStatus === 'syncing' ? 'animate-spin' : ''} />
+              </button>
+            )}
+          </div>
+
+          {/* Search Input */}
+          <div
+            className="flex items-center gap-2 px-2.5 py-1.5 rounded-xl"
+            style={{
+              background: 'var(--bg)',
+              border: '1px solid var(--border)',
+            }}
+          >
+            <Search size={13} style={{ color: 'var(--text-muted)' }} className="shrink-0" />
+            <input
+              type="text"
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              placeholder="Search notes or tags..."
+              aria-label="Search notes"
+              className="flex-1 bg-transparent text-xs outline-none"
+              style={{ color: 'var(--text)' }}
+            />
+            {searchQuery && (
+              <button
+                type="button"
+                onClick={() => setSearchQuery('')}
+                className="p-0.5 rounded cursor-pointer"
+                style={{ color: 'var(--text-muted)' }}
+                aria-label="Clear search"
+              >
+                <X size={12} />
+              </button>
+            )}
+          </div>
+        </div>
+
+        {/* Notes List */}
+        <div className="flex-1 overflow-y-auto px-2.5 py-1.5 space-y-1">
+          {filteredNotes.length === 0 ? (
+            <div className="text-center px-3 py-8">
+              <p className="text-xs font-medium" style={{ color: 'var(--text-muted)' }}>
+                {notes.length === 0 ? 'No notes yet' : 'No matching notes'}
+              </p>
+              <p className="text-[11px] mt-1" style={{ color: 'var(--text-muted)' }}>
+                {notes.length === 0
+                  ? 'Tap New Note to start writing.'
+                  : 'Try another search term.'}
+              </p>
             </div>
           ) : (
-            <button onClick={() => setShowAuth(true)} className="w-full flex items-center justify-center gap-1.5 py-1.5 rounded text-xs transition-colors"
-              style={{ background: 'var(--bg-card)', color: 'var(--text-muted)', border: '1px solid var(--border)' }}>
-              <LogIn size={12} /> Sign in
-            </button>
-          )
-        ) : (
-          <form onSubmit={handleEmailAuth} className="space-y-1.5 p-2 rounded" style={{ background: 'var(--bg-card)', border: '1px solid var(--border)' }}>
-            <div className="flex items-center gap-1 mb-1">
-              <button type="button" onClick={() => { setIsRegister(false); setError(''); }}
-                className={`text-[10px] px-2 py-0.5 rounded transition-colors ${!isRegister ? 'font-semibold' : ''}`}
-                style={{ color: !isRegister ? 'var(--accent)' : 'var(--text-muted)' }}>Login</button>
-              <button type="button" onClick={() => { setIsRegister(true); setError(''); }}
-                className={`text-[10px] px-2 py-0.5 rounded transition-colors ${isRegister ? 'font-semibold' : ''}`}
-                style={{ color: isRegister ? 'var(--accent)' : 'var(--text-muted)' }}>Register</button>
-            </div>
+            filteredNotes.map((note) => {
+              const isActive = activeNoteId === note.id;
+              const accentHex = getNoteAccentHex(note.color);
+              const previewText = htmlToPlainText(note.content || '').replace(/\s+/g, ' ').trim();
+              const isFloatingThis = (floatingWindowOpen || mobileFloatingOpen) && isActive;
 
-            {isRegister && (
-              <input type="text" placeholder="Name" value={name} onChange={(e) => setName(e.target.value)}
-                className="w-full px-2 py-1 rounded text-xs outline-none" style={{ background: 'var(--bg)', color: 'var(--text)', border: '1px solid var(--border)' }} />
-            )}
-            <div className="flex items-center gap-1 px-2 py-1 rounded" style={{ background: 'var(--bg)', border: '1px solid var(--border)' }}>
-              <Mail size={11} style={{ color: 'var(--text-muted)' }} />
-              <input type="email" placeholder="Email" value={email} onChange={(e) => setEmail(e.target.value)} required
-                className="w-full bg-transparent text-xs outline-none" style={{ color: 'var(--text)' }} />
-            </div>
-            <div className="flex items-center gap-1 px-2 py-1 rounded" style={{ background: 'var(--bg)', border: '1px solid var(--border)' }}>
-              <Lock size={11} style={{ color: 'var(--text-muted)' }} />
-              <input type="password" placeholder="Password" value={password} onChange={(e) => setPassword(e.target.value)} required
-                className="w-full bg-transparent text-xs outline-none" style={{ color: 'var(--text)' }} />
-            </div>
+              return (
+                <div
+                  key={note.id}
+                  role="button"
+                  tabIndex={0}
+                  onClick={() => {
+                    if (editingTitleId !== note.id) {
+                      setActiveNoteId(note.id);
+                      setMobileSidebarOpen(false);
+                    }
+                  }}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter' && editingTitleId !== note.id) {
+                      setActiveNoteId(note.id);
+                      setMobileSidebarOpen(false);
+                    }
+                  }}
+                  className="group relative rounded-xl p-2.5 transition-all cursor-pointer select-none"
+                  style={{
+                    background: isActive ? 'var(--bg-card)' : 'transparent',
+                    border: isActive
+                      ? '1px solid var(--border-strong)'
+                      : '1px solid transparent',
+                    boxShadow: isActive ? '0 2px 8px var(--popup-shadow)' : 'none',
+                  }}
+                >
+                  <div className="flex items-start justify-between gap-1.5">
+                    <div className="flex items-center gap-1.5 min-w-0 flex-1">
+                      {accentHex && (
+                        <span
+                          className="w-2 h-2 rounded-full shrink-0"
+                          style={{ background: accentHex }}
+                        />
+                      )}
+                      {note.isPinned && (
+                        <Pin size={11} style={{ color: 'var(--accent)' }} className="shrink-0" />
+                      )}
 
-            {error && <p className="text-[10px] text-red-400">{error}</p>}
+                      {editingTitleId === note.id ? (
+                        <input
+                          ref={editInputRef}
+                          type="text"
+                          value={editTitle}
+                          onChange={(e) => setEditTitle(e.target.value)}
+                          onBlur={saveTitle}
+                          onKeyDown={handleTitleKeyDown}
+                          onClick={(e) => e.stopPropagation()}
+                          className="flex-1 bg-transparent text-xs font-semibold outline-none border-b"
+                          style={{ color: 'var(--text)', borderColor: 'var(--accent)' }}
+                        />
+                      ) : (
+                        <span
+                          className="text-xs font-semibold truncate"
+                          style={{ color: 'var(--text)' }}
+                        >
+                          {note.title || 'Untitled Note'}
+                        </span>
+                      )}
+                    </div>
 
-            <button type="submit" className="w-full flex items-center justify-center gap-1 py-1.5 rounded text-xs text-white font-medium transition-colors"
-              style={{ background: 'var(--accent)' }}>
-              {isRegister ? <UserPlus size={12} /> : <LogIn size={12} />}
-              {isRegister ? 'Create Account' : 'Login'}
-            </button>
-            <button type="button" onClick={() => { setShowAuth(false); setError(''); }}
-              className="w-full text-[10px] py-1 transition-colors" style={{ color: 'var(--text-muted)' }}>
-              Cancel
-            </button>
-          </form>
-        )}
-      </div>
-    </aside>
+                    {/* Card Quick Actions */}
+                    <div className="flex items-center gap-0.5 shrink-0 opacity-100 md:opacity-0 md:group-hover:opacity-100 transition-opacity">
+                      <button
+                        type="button"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          updateAndSyncNote(note.id, { isPinned: !note.isPinned }, true);
+                        }}
+                        className="p-1 rounded hover:opacity-80 cursor-pointer"
+                        style={{ color: note.isPinned ? 'var(--accent)' : 'var(--text-muted)' }}
+                        title={note.isPinned ? 'Unpin note' : 'Pin note'}
+                        aria-label="Toggle pin"
+                      >
+                        <Pin size={11} />
+                      </button>
+                      <button
+                        type="button"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          startEditing(note.id, note.title || 'Untitled Note');
+                        }}
+                        className="p-1 rounded hover:opacity-80 cursor-pointer"
+                        style={{ color: 'var(--text-muted)' }}
+                        title="Rename note"
+                        aria-label="Rename note"
+                      >
+                        <Pencil size={11} />
+                      </button>
+                      <button
+                        type="button"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          if (confirm('Delete this note?')) {
+                            void deleteAndSyncNote(note.id);
+                          }
+                        }}
+                        className="p-1 rounded hover:opacity-80 cursor-pointer"
+                        style={{ color: 'var(--text-muted)' }}
+                        title="Delete note"
+                        aria-label="Delete note"
+                      >
+                        <Trash2 size={11} />
+                      </button>
+                    </div>
+                  </div>
+
+                  {/* Snippet & Metadata */}
+                  <p
+                    className="text-[11px] truncate mt-1"
+                    style={{ color: 'var(--text-muted)' }}
+                  >
+                    {previewText || 'Empty note...'}
+                  </p>
+
+                  <div className="flex items-center justify-between gap-2 mt-1.5">
+                    <div className="flex items-center gap-1 min-w-0 overflow-hidden">
+                      {(note.tags || []).slice(0, 2).map((tag) => (
+                        <span
+                          key={tag}
+                          className="text-[10px] px-1.5 py-0.2 rounded truncate"
+                          style={{ background: 'var(--bg-alt)', color: 'var(--text-muted)' }}
+                        >
+                          #{tag}
+                        </span>
+                      ))}
+                    </div>
+                    <span className="text-[10px] shrink-0 flex items-center gap-1" style={{ color: 'var(--text-muted)' }}>
+                      {isFloatingThis && (
+                        <span style={{ color: 'var(--accent)' }} title="Currently floating">
+                          ●
+                        </span>
+                      )}
+                      {formatRelativeTime(note.updatedAt)}
+                    </span>
+                  </div>
+                </div>
+              );
+            })
+          )}
+        </div>
+
+        {/* Footer */}
+        <div
+          className="px-3.5 py-2.5 border-t flex items-center justify-between text-[11px] shrink-0"
+          style={{ borderColor: 'var(--border)', color: 'var(--text-muted)' }}
+        >
+          <span>
+            {notes.length} note{notes.length !== 1 ? 's' : ''}
+          </span>
+          <button
+            type="button"
+            onClick={() => setWorkspaceModalOpen(true)}
+            className="font-medium hover:underline cursor-pointer"
+            style={{ color: 'var(--accent)' }}
+          >
+            {isCloudMode ? 'Workspace settings' : 'Access anywhere'}
+          </button>
+        </div>
+      </aside>
+    </>
   );
 }

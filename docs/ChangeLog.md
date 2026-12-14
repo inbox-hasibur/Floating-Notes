@@ -5,30 +5,33 @@ All notable project changes for **Floating Notes (`FloatNote`)** are documented 
 ## Unreleased
 
 ### Added
-- `docs/about_project.md` covering problem statement, solution, tech stack, architecture diagram, storage schema, and folder tree.
-- `docs/backlog.md` documenting SRS checklist, module backlog, and Sprint 1 to 6 feature tracking (`[x]` / `[ ]`).
-- `docs/ChangeLog.md` tracking project history across sprints and fixes.
-- `docs/codebase_map.md` providing a complete codebase map (file tree, Mermaid dependency graphs, module/symbol contracts, call chains, known quirks, and extension points).
-- `AGENTS.md` enforcing post-change documentation updates, codebase map regeneration, verification checks, and natural 2 to 5 word GitHub commits without AI prefixes or colons.
+- **Zero-Password Keyword Workspaces:** Added `src/lib/keyword.ts`, `src/lib/keyword-server.ts`, `POST`/`DELETE /api/keyword/session`, and `GET`/`POST`/`PUT`/`DELETE /api/keyword/notes` so users can enter a keyword and immediately sync everyday notes across devices without signup, accompanied by explicit privacy warnings recommending Email or Google auth for sensitive notes.
+- **True Always-On-Top Document PiP Engine:** Added `openDocumentPiPWindow()` in `src/lib/floating.ts` and `src/components/FloatingPiPContent.tsx` using React `createPortal` to render a live OS-level always-on-top TipTap editor window in Chromium browsers, plus `BroadcastChannel` sync.
+- **Mobile Floating Mini-Pad:** Added `src/components/FloatingMiniPad.tsx` providing a touch-friendly draggable, collapsible, and corner-resizable floating note overlay on mobile and popup-blocked browsers.
+- **3-Mode Access Modal & Workspace Sync:** Added `src/components/WorkspaceModal.tsx`, `src/components/WorkspaceCoordinator.tsx`, `src/lib/workspaceActions.ts`, `src/lib/note-mapper.ts`, and `src/lib/noteColors.ts` for automatic cloud CRUD, local-to-cloud merge, Keyword/Email/Google switching, and clean sign-out isolation.
+- **Verification & Env Template:** Added `src/lib/core.test.ts` (`npm test` via `node --test`) and `.env.example` (`!.env.example` in `.gitignore`).
+
+### Changed
+- **Full Responsive UI/UX Redesign:** Redesigned `src/app/globals.css`, `src/app/page.tsx`, `src/components/Sidebar.tsx`, `src/components/Editor.tsx`, `src/components/FloatingDock.tsx`, and `README.md` with balanced Light/Dark CSS variables, mobile slide-over sidebar drawer (`100dvh`), live note/tag search, pin-to-top, note color accents, tags bar, scrollable formatting toolbar (with `Underline`), welcome screen, and word/character count footer.
+- **Schemas & Auth Hardening:** Updated `src/models/Note.ts` (`ownerType`, `keywordHash`, `isPinned`) and `src/models/User.ts` (`password` optional field, lowercase trimmed `email`), deduplicated `getAuthOptions()` into `src/lib/auth.ts`, updated `src/app/api/auth/[...nextauth]/route.ts` to avoid top-level `await`, and updated `src/app/api/notes/route.ts` & `src/app/api/register/route.ts` for bulk import and safe partial updates.
+- **Store & Floating Popup Fixes:** Updated `src/store/useNoteStore.ts` with `partialize` (excluding ephemeral `floatingWindowOpen` from `localStorage`), fixed `/floating/page.tsx` refresh 404 (`replaceState('/float')` removed) and dual-theme support, and fixed HTML entity decoding and line-break preservation in `src/lib/exporter.ts`.
+
+### Removed
+- `src/components/FloatingPopup.tsx` (replaced by `FloatingPiPContent.tsx` and `FloatingMiniPad.tsx`).
+
+## 2026-12-14 - Documentation & Agent Rules Setup
+
+### Added
+- `docs/about_project.md`, `docs/backlog.md`, `docs/ChangeLog.md`, `docs/codebase_map.md`, and `AGENTS.md`.
 
 ## 2026-06-30 to 2026-07-01 - Floating Window, Rename, Undo & Auth Stabilization
 
 ### Added
-- Inline note renaming (`Pencil` button, Enter/Escape/Blur save) and delete confirmation (`Trash2`) in `src/components/Sidebar.tsx`.
-- Undo (`Undo2`) and Redo (`Redo2`) buttons in `src/components/Editor.tsx` toolbar and `src/app/floating/page.tsx` toolbar.
-- `searchQuery` and `setSearchQuery` state actions in `src/store/useNoteStore.ts`.
-- `src/components/FloatingPopup.tsx` draggable/resizable in-app popup component (standalone, not currently mounted).
-- `src/lib/auth.ts` exporting shared `getAuthOptions()` for server routes.
-
-### Updated
-- `src/app/floating/page.tsx` streamlined with `Underline` TipTap extension, synchronous initial `noteId` read, debounced `localStorage` persistence, `storage` event listener, `800ms` sync polling, and `300ms` `ON TOP` pin focus loop.
-- `src/components/FloatingDock.tsx` simplified to toggle popup open/close via `openPopupWindow` / `closeFloatingWindow` and poll `floatingWindowRef.current?.closed`.
-- `src/app/api/auth/[...nextauth]/route.ts`, `src/lib/db/mongodb.ts`, `src/lib/db/mongodbClient.ts`, and `src/app/api/notes/route.ts` updated for lazy adapter/DB initialization and runtime safety.
+- Inline note renaming and delete confirmation in `src/components/Sidebar.tsx`.
+- Undo/Redo buttons in `src/components/Editor.tsx` and `src/app/floating/page.tsx`.
+- `searchQuery` state in `src/store/useNoteStore.ts` and `src/lib/auth.ts`.
 
 ## 2026-06-25 - Sprints 2 to 5 Initial Build
 
 ### Added
-- **Sprint 2 (`e758076` - `07d04e0`):** Initial Next.js 16 + Tailwind v4 scaffold, Zustand `useNoteStore`, TipTap `Editor`, `Sidebar`, MongoDB `dbConnect` / `getClientPromise`, Mongoose `User` and `Note` models, NextAuth base config, hydration mismatch fix, and `mongodb` `^6.10.0` downgrade.
-- **Sprint 3 (`43ccf27`):** `FloatingDock`, `src/lib/floating.ts`, and `/floating` popup window route (`src/app/floating/page.tsx`).
-- **Sprint 4 (`d0926dd`):** Authenticated `/api/notes` CRUD route, `src/lib/migrate.ts` cloud sync helpers, `src/lib/exporter.ts` (`.md`, `.txt`, `.html` export), and `src/components/AuthProvider.tsx`.
-- **Sprint 5 (`4644294` - `114fe6b`):** `src/components/ThemeProvider.tsx` with Dark/Light CSS variables in `src/app/globals.css`, `public/manifest.json` PWA manifest, `/api/register` + `CredentialsProvider` email login/registration, floating toolbar + pin toggle, and updated `README.md`.
+- Initial Next.js 16 + TipTap + Zustand + MongoDB/NextAuth app, `/api/notes`, `/api/register`, exporter, dual theme setup, and `public/manifest.json`.

@@ -3,139 +3,116 @@
 @custom-variant dark (&:where(.dark, .dark *));
 
 :root {
-  --bg: #f8f9fa;
-  --bg-alt: #f1f3f5;
+  --bg: #f7f8fa;
+  --bg-alt: #eef1f6;
   --bg-sidebar: #ffffff;
   --bg-card: #ffffff;
-  --text: #212529;
-  --text-muted: #868e96;
-  --border: #e9ecef;
-  --accent: #4c6ef5;
-  --accent-hover: #3b5bdb;
-  --toolbar-bg: #f1f3f5;
-  --toolbar-btn: #495057;
-  --toolbar-btn-hover: #dee2e6;
-  --toolbar-btn-active: #4c6ef5;
-  --toolbar-btn-active-text: #ffffff;
-  --popup-bg: #ffffff;
-  --popup-border: #e9ecef;
-  --popup-shadow: rgba(0, 0, 0, 0.1);
-  --input-bg: #ffffff;
-  --tag-bg: #e9ecef;
-  --tag-text: #495057;
-  --color-picker-border: #dee2e6;
+  --text: #0f172a;
+  --text-muted: #64748b;
+  --border: #e2e8f0;
+  --border-strong: #cbd5e1;
+  --accent: #2563eb;
+  --accent-hover: #1d4ed8;
+  --accent-soft: rgba(37, 99, 235, 0.1);
+  --toolbar-bg: #f8fafc;
+  --toolbar-btn: #475569;
+  --success: #16a34a;
+  --warn: #d97706;
+  --danger: #dc2626;
+  --popup-shadow: rgba(15, 23, 42, 0.16);
 }
 
 .dark {
-  --bg: #15181c;
-  --bg-alt: #181b20;
-  --bg-sidebar: #1e2329;
-  --bg-card: #27272a;
-  --text: #e4e4e7;
-  --text-muted: #71717a;
-  --border: #27272a;
+  --bg: #0d1015;
+  --bg-alt: #171c24;
+  --bg-sidebar: #12161d;
+  --bg-card: #181d26;
+  --text: #e6eaf0;
+  --text-muted: #8b95a7;
+  --border: #232a36;
+  --border-strong: #333d4e;
   --accent: #3b82f6;
   --accent-hover: #60a5fa;
-  --toolbar-bg: #1e2329;
-  --toolbar-btn: #a1a1aa;
-  --toolbar-btn-hover: #27272a;
-  --toolbar-btn-active: #3b82f6;
-  --toolbar-btn-active-text: #ffffff;
-  --popup-bg: #1e2329;
-  --popup-border: #27272a;
-  --popup-shadow: rgba(0, 0, 0, 0.4);
-  --input-bg: #15181c;
-  --tag-bg: #27272a;
-  --tag-text: #a1a1aa;
-  --color-picker-border: #3f3f46;
+  --accent-soft: rgba(59, 130, 246, 0.15);
+  --toolbar-bg: #12161d;
+  --toolbar-btn: #94a3b8;
+  --success: #22c55e;
+  --warn: #f59e0b;
+  --danger: #ef4444;
+  --popup-shadow: rgba(0, 0, 0, 0.55);
 }
 
+html,
 body {
+  height: 100%;
   background: var(--bg);
   color: var(--text);
-  font-family: var(--font-sans, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif);
+  font-family: var(--font-geist-sans), -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  -webkit-font-smoothing: antialiased;
 }
 
-/* Floating popup overlay */
-.floating-overlay {
-  position: fixed;
-  inset: 0;
-  z-index: 9999;
-  background: rgba(0, 0, 0, 0.5);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  animation: fadeIn 0.15s ease;
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
 }
 
-.floating-popup {
-  width: 90vw;
-  max-width: 700px;
-  height: 80vh;
-  max-height: 600px;
-  border-radius: 12px;
-  display: flex;
-  flex-direction: column;
-  overflow: hidden;
-  box-shadow: 0 20px 60px rgba(0, 0, 0, 0.3);
-  animation: scaleIn 0.15s ease;
-}
-
-@keyframes fadeIn {
-  from { opacity: 0; }
-  to { opacity: 1; }
-}
-
-@keyframes scaleIn {
-  from { transform: scale(0.95); opacity: 0; }
-  to { transform: scale(1); opacity: 1; }
-}
-
-/* ProseMirror editor styles */
+/* ProseMirror rich-text styles across Light & Dark themes */
 .ProseMirror {
   outline: none;
-  min-height: 300px;
+  color: var(--text);
 }
 
 .ProseMirror p.is-editor-empty:first-child::before {
   content: attr(data-placeholder);
   float: left;
   color: var(--text-muted);
+  opacity: 0.75;
   pointer-events: none;
   height: 0;
 }
 
 .ProseMirror h1 {
-  font-size: 1.75em;
+  font-size: 1.65em;
   font-weight: 700;
-  margin: 0.5em 0 0.25em;
+  letter-spacing: -0.02em;
+  margin: 0.7em 0 0.35em;
   color: var(--text);
-  line-height: 1.3;
+  line-height: 1.25;
 }
 
 .ProseMirror h2 {
-  font-size: 1.4em;
+  font-size: 1.3em;
   font-weight: 600;
-  margin: 0.4em 0 0.2em;
+  letter-spacing: -0.01em;
+  margin: 0.6em 0 0.3em;
   color: var(--text);
   line-height: 1.3;
 }
 
 .ProseMirror h3 {
-  font-size: 1.15em;
+  font-size: 1.1em;
   font-weight: 600;
-  margin: 0.3em 0 0.15em;
+  margin: 0.45em 0 0.2em;
   color: var(--text);
 }
 
-.ProseMirror ul,
+.ProseMirror ul {
+  list-style-type: disc;
+  padding-left: 1.5rem;
+  margin: 0.4em 0;
+}
+
 .ProseMirror ol {
-  padding-left: 24px;
-  margin: 4px 0;
+  list-style-type: decimal;
+  padding-left: 1.5rem;
+  margin: 0.4em 0;
 }
 
 .ProseMirror li {
-  margin: 2px 0;
+  margin: 0.2em 0;
 }
 
 .ProseMirror li p {
@@ -144,24 +121,29 @@ body {
 
 .ProseMirror blockquote {
   border-left: 3px solid var(--accent);
-  padding-left: 12px;
+  padding-left: 14px;
   color: var(--text-muted);
-  margin: 8px 0;
+  margin: 0.75em 0;
+  font-style: italic;
 }
 
 .ProseMirror pre {
   background: var(--bg-alt);
-  padding: 12px;
-  border-radius: 6px;
+  border: 1px solid var(--border);
+  padding: 12px 14px;
+  border-radius: 8px;
   overflow-x: auto;
-  margin: 8px 0;
+  margin: 0.75em 0;
+  font-family: var(--font-geist-mono), ui-monospace, SFMono-Regular, monospace;
+  font-size: 0.875em;
 }
 
 .ProseMirror code {
   background: var(--bg-alt);
-  padding: 1px 4px;
-  border-radius: 3px;
-  font-size: 13px;
+  padding: 2px 5px;
+  border-radius: 4px;
+  font-family: var(--font-geist-mono), ui-monospace, SFMono-Regular, monospace;
+  font-size: 0.875em;
   color: var(--text);
 }
 
@@ -171,8 +153,14 @@ body {
 }
 
 .ProseMirror p {
-  margin: 0.25em 0;
-  line-height: 1.6;
+  margin: 0.35em 0;
+  line-height: 1.7;
+}
+
+.ProseMirror hr {
+  border: none;
+  border-top: 1px solid var(--border);
+  margin: 1.25em 0;
 }
 
 /* Scrollbar */
@@ -186,8 +174,8 @@ body {
 }
 
 ::-webkit-scrollbar-thumb {
-  background: var(--border);
-  border-radius: 3px;
+  background: var(--border-strong);
+  border-radius: 9999px;
 }
 
 ::-webkit-scrollbar-thumb:hover {
