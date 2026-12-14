@@ -51,9 +51,9 @@ Floating-Notes/
     ├── components/
     │   ├── AuthProvider.tsx                   # Client NextAuth <SessionProvider refetchInterval={300}> wrapper
     │   ├── Editor.tsx                         # Main writing canvas: Rich / Raw MD toggle, Image/LaTeX/Export, live PiP sync, welcome screen
-    │   ├── FloatingDock.tsx                   # Dual floating trigger: Bezelless in-app "Card" toggle + OS Always-on-Top "Float" PiP/popup
-    │   ├── FloatingMiniPad.tsx                # 100% bezelless draggable, collapsible, corner-resizable in-viewport card (mobile & desktop)
-    │   ├── FloatingPiPContent.tsx             # Ultra-slim Document PiP portal (30px header, collapsible Aa toolbar, note cycling, 0ms sync)
+    │   ├── FloatingDock.tsx                   # Unified Float/Dock button (Layers icon): Document PiP -> Popup fallback -> Mobile Mini-Pad
+    │   ├── FloatingMiniPad.tsx                # Mobile / popup-blocked draggable, collapsible, corner-resizable floating card
+    │   ├── FloatingPiPContent.tsx             # Layer-Card styled Document PiP portal (34px header, Aa toolbar toggle, note cycling, 0ms sync)
     │   ├── FloatingToolbar.tsx                # Shared compact formatting toolbar across PiP, /floating popup, and FloatingMiniPad
     │   ├── Sidebar.tsx                        # Responsive drawer/rail: Access switcher, New Note, .md import, live search, pin/rename/delete
     │   ├── ThemeProvider.tsx                  # Client next-themes provider (attribute="class", defaultTheme="dark", enableSystem=false)
