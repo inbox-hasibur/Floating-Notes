@@ -13,7 +13,7 @@ const NoteSchema = new mongoose.Schema(
     },
     ownerType: {
       type: String,
-      enum: ['user', 'keyword'],
+      enum: ['user', 'keyword', 'temp'],
       default: 'user',
       index: true,
     },
@@ -27,6 +27,15 @@ const NoteSchema = new mongoose.Schema(
       type: String,
       required: false,
       index: true,
+    },
+    ipHash: {
+      type: String,
+      required: false,
+      index: true,
+    },
+    expiresAt: {
+      type: Date,
+      required: false,
     },
     tags: {
       type: [String],
@@ -45,6 +54,9 @@ const NoteSchema = new mongoose.Schema(
 );
 
 NoteSchema.index({ ownerType: 1, keywordHash: 1, updatedAt: -1 });
+NoteSchema.index({ ownerType: 1, ipHash: 1, expiresAt: 1 });
 NoteSchema.index({ userId: 1, updatedAt: -1 });
+// MongoDB TTL index automatically purges expired temporary IP notes
+NoteSchema.index({ expiresAt: 1 }, { expireAfterSeconds: 0 });
 
 export default mongoose.models.Note || mongoose.model('Note', NoteSchema);

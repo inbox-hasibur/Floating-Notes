@@ -2,27 +2,27 @@
 
 **URL:** [https://floating-notes.vercel.app/](https://floating-notes.vercel.app/)
 
-Floating Notes is a lightweight, responsive note-taking app inspired by floating live-score widgets. Pop any note out into a resizable **Always-on-Top** Picture-in-Picture window so your notes stay visible side by side while you work in other apps, and access them across devices with zero-password **Keyword** mode or private **Email / Google** accounts.
+Floating Notes is a lightweight, responsive note-taking app inspired by floating live-score widgets. Pop any note out into a resizable **Always-on-Top** Picture-in-Picture window so your notes stay visible side by side while you work in other apps, and access them across devices with **6-minute IP Temporary Spaces**, zero-password **Keyword** spaces, or private **Email / Google** accounts.
 
 ---
 
 ## Key Features
 
-**Always-On-Top Floating Experience**
-- **Document Picture-in-Picture (Chromium):** One click on **Float On Top** launches a real OS-level always-on-top window you can resize and place anywhere over other apps.
-- **Cross-Browser Popup & Mobile Mini-Pad:** Automatically falls back to a standalone `/floating` popup window on non-PiP desktop browsers and a draggable/resizable in-viewport mini-pad on mobile screens.
-- **Instant Bidirectional Sync:** Edits sync immediately between the main workspace and the floating note.
+**Always-On-Top Floating Widget**
+- **Document Picture-in-Picture (Chromium):** One click on **Float On Top** launches a real OS-level always-on-top window you can resize, cycle between notes, toggle minimal toolbar mode, and place anywhere over other apps.
+- **Cross-Browser Popup & Mobile Mini-Pad:** Automatically falls back to a standalone `/floating` popup window on non-PiP desktop browsers and a draggable/collapsible/resizable in-viewport mini-pad on mobile screens.
+- **Instant Bidirectional Sync:** Edits sync immediately between the main workspace and floating note.
 
-**Three Flexible Access Modes**
-- **Keyword Quick Access (No Password):** Type a unique keyword and hit Enter to access everyday notes from any device without creating an account. *(Best for non-sensitive everyday notes; anyone who enters the same keyword can view/edit that space.)*
-- **Email + Password:** Private account registration and login (`bcryptjs` + NextAuth).
-- **Google OAuth:** One-click Google sign-in for private cross-device notes.
-- **Local-First Offline Mode:** Start writing immediately in `localStorage` with one-click merge when connecting to a Keyword or Account workspace.
+**Four Flexible Access Modes**
+- **Temporary 6-Min IP Space (Zero Keyword, Zero Login):** Instant ephemeral scratchpad tied to your current network IP that auto-deletes after 6 minutes with a live countdown timer.
+- **Keyword Quick Access (No Password):** Type a unique keyword and hit Enter to access everyday notes from any device without creating an account. *(Best for non-sensitive everyday notes; anyone entering the same keyword can view/edit that space.)*
+- **Email + Password & Google OAuth:** Private authenticated accounts via NextAuth + MongoDB.
+- **Local-First Offline Mode:** Start writing immediately in `localStorage` with optional merge when entering a cloud workspace.
 
-**Calm Rich-Text Workspace**
-- **TipTap Editor:** Bold, italic, underline, headings (H1/H2/H3), bullet/numbered lists, blockquotes, code blocks, and undo/redo.
-- **Organization & Search:** Live sidebar search by title, content, or tags, pin-to-top notes, color accents, and word/character count.
-- **Multi-Format Export:** Download notes as Markdown (`.md`), Plain Text (`.txt`), or standalone HTML (`.html`).
+**Advanced Rich-Text, Images, Markdown & LaTeX**
+- **Image Paste & Upload:** Paste screenshots (`Ctrl+V`), drop image files, or upload via the toolbar with automatic client-side compression.
+- **Full Markdown (`.md`) Support:** Auto-convert pasted Markdown, import/drop `.md` files, toggle between Rich WYSIWYG and Raw `MD` editing, copy as `.md`, or export `.md` / `.txt` / `.html`.
+- **LaTeX Math (`KaTeX`):** Write inline (`$E=mc^2$`) or display block (`$$...$$`) equations with click-to-edit LaTeX previews.
 - **Mobile Responsive & Dual Themes:** Responsive mobile drawer + scrollable toolbar, plus Dark and Light themes (`next-themes`) and PWA manifest.
 
 ---
@@ -30,10 +30,10 @@ Floating Notes is a lightweight, responsive note-taking app inspired by floating
 ## Tech Stack
 
 - **Frontend:** Next.js 16 (App Router), React 19, TypeScript, Tailwind CSS v4, `lucide-react`
-- **Editor:** TipTap (`@tiptap/react`, `StarterKit`, `Placeholder`, `Underline`)
+- **Editor & Math:** TipTap (`StarterKit`, `Placeholder`, `Underline`, `Image`), custom LaTeX nodes + `katex`
 - **State Management:** Zustand (`persist` to `localStorage`) + `BroadcastChannel`
 - **Auth:** NextAuth.js v4 (`CredentialsProvider`, `GoogleProvider`, `@auth/mongodb-adapter`)
-- **Database:** MongoDB + Mongoose
+- **Database:** MongoDB + Mongoose (with TTL index + local in-memory fallback for 6-min temporary notes)
 
 ---
 

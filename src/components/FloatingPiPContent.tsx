@@ -1,26 +1,27 @@
 'use client';
 
-import { useEffect, useRef } from 'react';
-import { useEditor, EditorContent } from '@tiptap/react';
-import StarterKit from '@tiptap/starter-kit';
-import Placeholder from '@tiptap/extension-placeholder';
-import Underline from '@tiptap/extension-underline';
+import { useEffect, useRef, useState } from 'react';
+import { useEditor, EditorContent, type Editor as TipTapEditor } from '@tiptap/react';
 import { useNoteStore } from '@/store/useNoteStore';
-import { updateAndSyncNote } from '@/lib/workspaceActions';
 import {
-  Bold,
-  Italic,
-  Underline as UnderlineIcon,
-  Heading1,
-  Heading2,
-  List,
-  ListOrdered,
-  Quote,
-  Code,
-  Undo2,
-  Redo2,
-  Pin,
+  createNoteExtensions,
+  handleRichDrop,
+  handleRichPaste,
+} from '@/lib/editorExtensions';
+import { htmlToMarkdown, htmlToPlainText } from '@/lib/exporter';
+import { fileToCompressedDataUrl } from '@/lib/imageHelper';
+import { getNoteAccentHex } from '@/lib/noteColors';
+import { updateAndSyncNote } from '@/lib/workspaceActions';
+import FloatingToolbar from './FloatingToolbar';
+import TempCountdown from './TempCountdown';
+import {
+  ChevronLeft,
+  ChevronRight,
+  Copy,
+  Check,
   Minimize2,
+  Pin,
+  SlidersHorizontal,
 } from 'lucide-react';
 
 interface FloatingPiPContentProps {
@@ -29,11 +30,18 @@ interface FloatingPiPContentProps {
 }
 
 export default function FloatingPiPContent({ onDock, pipWindow }: FloatingPiPContentProps) {
-  const { notes, activeNoteId, syncStatus } = useNoteStore();
-  const activeNote = notes.find((n) => n.id === activeNoteId);
+  const { notes, activeNoteId, syncStatus, setActiveNoteId } = useNoteStore();
+  const activeIndex = notes.findIndex((n) => n.id === activeNoteId);
+  const activeNote = activeIndex >= 0 ? notes[activeIndex] : undefined;
+
   const debounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const activeIdRef = useRef<string | null>(activeNoteId);
   const prevSyncedIdRef = useRef<string | null>(null);
+  const editorRef = useRef<TipTapEditor | null>(null);
+  const imageInputRef = useRef<HTMLInputElement>(null);
+
+  const [showToolbar, setShowToolbar] = useState(true);
+  const [copied, setCopied] = useState(false);
 
   useEffect(() => {
     activeIdRef.current = activeNoteId;
@@ -41,16 +49,17 @@ export default function FloatingPiPContent({ onDock, pipWindow }: FloatingPiPCon
 
   const editor = useEditor({
     immediatelyRender: false,
-    extensions: [
-      StarterKit.configure({ heading: { levels: [1, 2] } }),
-      Placeholder.configure({ placeholder: 'Write always-on-top notes...' }),
-      Underline,
-    ],
+    extensions: createNoteExtensions('Always-on-top note (paste image / $LaTeX$ / .md)...', [1, 2]),
     content: activeNote?.content || '',
     editorProps: {
       attributes: {
-        class: 'ProseMirror focus:outline-none text-sm leading-relaxed min-h-[120px]',
+        class: 'ProseMirror focus:outline-none text-[13.5px] leading-relaxed min-h-[110px]',
       },
+      handlePaste: (_view, event) => handleRichPaste(editorRef.current, event),
+      handleDrop: (_view, event) => handleRichDrop(editorRef.current, event),
+    },
+    onCreate: ({ editor: ed }) => {
+      editorRef.current = ed;
     },
     onUpdate: ({ editor: ed }) => {
       const targetId = activeIdRef.current;
@@ -63,7 +72,11 @@ export default function FloatingPiPContent({ onDock, pipWindow }: FloatingPiPCon
     },
   });
 
-  // Sync external changes from main window when PiP editor isn't focused or note switches
+  useEffect(() => {
+    editorRef.current = editor;
+  }, [editor]);
+
+  // Sync external edits or note switching
   useEffect(() => {
     if (!editor || !activeNote) return;
     const isFocused = pipWindow.document.activeElement?.closest('.ProseMirror');
@@ -89,7 +102,7 @@ export default function FloatingPiPContent({ onDock, pipWindow }: FloatingPiPCon
         <p className="text-xs mb-3">No active note selected.</p>
         <button
           onClick={onDock}
-          className="px-3 py-1.5 rounded-md text-xs font-medium text-white"
+          className="px-3 py-1.5 rounded-lg text-xs font-semibold text-white cursor-pointer"
           style={{ background: 'var(--accent)' }}
         >
           Return to App
@@ -98,35 +111,92 @@ export default function FloatingPiPContent({ onDock, pipWindow }: FloatingPiPCon
     );
   }
 
-  const toolBtn = (active: boolean) =>
-    `p-1 rounded transition-colors cursor-pointer ${
-      active
-        ? 'text-white'
-        : 'hover:opacity-90'
-    }`;
+  const accentHex = getNoteAccentHex(activeNote.color) || 'var(--accent)';
+  const plainText = htmlToPlainText(activeNote.content || '');
+  const words = plainText ? plainText.split(/\s+/).filter(Boolean).length : 0;
+
+  const cycleNote = (dir: -1 | 1) => {
+    if (notes.length <= 1) return;
+    const nextIdx = (activeIndex + dir + notes.length) % notes.length;
+    setActiveNoteId(notes[nextIdx].id);
+  };
+
+  const handleImagePick = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file || !editor) return;
+    try {
+      const src = await fileToCompressedDataUrl(file);
+      editor.chain().focus().setImage({ src }).run();
+    } catch {}
+  };
+
+  const handleCopyMd = async () => {
+    const md = htmlToMarkdown(editor?.getHTML() || activeNote.content || '');
+    try {
+      await pipWindow.navigator.clipboard.writeText(`# ${activeNote.title}\n\n${md}`);
+      setCopied(true);
+      setTimeout(() => setCopied(false), 1500);
+    } catch {}
+  };
 
   return (
     <div
       className="h-full w-full flex flex-col overflow-hidden"
       style={{ background: 'var(--bg)', color: 'var(--text)' }}
     >
-      {/* Slim Always-On-Top Header */}
+      <input
+        ref={imageInputRef}
+        type="file"
+        accept="image/*"
+        onChange={handleImagePick}
+        className="hidden"
+      />
+
+      {/* 2px Note Color Accent Strip */}
+      <div className="h-[2.5px] w-full shrink-0" style={{ background: accentHex }} />
+
+      {/* Sleek FIFA-Widget Header */}
       <div
-        className="flex items-center justify-between gap-2 px-3 py-2 border-b shrink-0"
+        className="flex items-center justify-between gap-1.5 px-2.5 h-[38px] border-b shrink-0"
         style={{ background: 'var(--bg-sidebar)', borderColor: 'var(--border)' }}
       >
-        <div className="flex items-center gap-2 min-w-0 flex-1">
+        <div className="flex items-center gap-1.5 min-w-0 flex-1">
           <span
-            className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-full text-[10px] font-semibold shrink-0"
+            className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-full text-[9.5px] font-bold tracking-wide shrink-0"
             style={{
               background: 'color-mix(in srgb, var(--success) 16%, transparent)',
               color: 'var(--success)',
             }}
-            title="True Always-on-Top Picture-in-Picture Window"
+            title="Always-on-Top OS Window"
           >
-            <Pin size={10} />
+            <Pin size={9} />
             ON TOP
           </span>
+
+          {notes.length > 1 && (
+            <div className="flex items-center shrink-0">
+              <button
+                type="button"
+                onClick={() => cycleNote(-1)}
+                className="p-0.5 rounded hover:opacity-80 cursor-pointer"
+                style={{ color: 'var(--text-muted)' }}
+                title="Previous note"
+              >
+                <ChevronLeft size={13} />
+              </button>
+              <button
+                type="button"
+                onClick={() => cycleNote(1)}
+                className="p-0.5 rounded hover:opacity-80 cursor-pointer"
+                style={{ color: 'var(--text-muted)' }}
+                title="Next note"
+              >
+                <ChevronRight size={13} />
+              </button>
+            </div>
+          )}
+
           <input
             type="text"
             value={activeNote.title}
@@ -136,179 +206,80 @@ export default function FloatingPiPContent({ onDock, pipWindow }: FloatingPiPCon
             style={{ color: 'var(--text)' }}
           />
         </div>
-        <button
-          onClick={onDock}
-          className="inline-flex items-center gap-1 px-2 py-1 rounded text-[11px] font-medium transition-colors shrink-0 cursor-pointer"
-          style={{
-            background: 'var(--bg-alt)',
-            color: 'var(--text)',
-            border: '1px solid var(--border)',
-          }}
-          title="Dock back to main window"
-        >
-          <Minimize2 size={11} />
-          Dock
-        </button>
-      </div>
 
-      {/* Compact Formatting Bar */}
-      {editor && (
-        <div
-          className="flex items-center gap-0.5 px-2 py-1 border-b overflow-x-auto no-scrollbar shrink-0"
-          style={{ background: 'var(--toolbar-bg)', borderColor: 'var(--border)' }}
-        >
+        <div className="flex items-center gap-1 shrink-0">
           <button
             type="button"
-            onClick={() => editor.chain().focus().toggleBold().run()}
-            className={toolBtn(editor.isActive('bold'))}
+            onClick={() => setShowToolbar((v) => !v)}
+            className="p-1 rounded-md cursor-pointer transition-colors"
             style={{
-              background: editor.isActive('bold') ? 'var(--accent)' : 'transparent',
-              color: editor.isActive('bold') ? '#ffffff' : 'var(--toolbar-btn)',
+              background: showToolbar ? 'var(--accent-soft)' : 'transparent',
+              color: showToolbar ? 'var(--accent)' : 'var(--text-muted)',
             }}
-            title="Bold"
+            title={showToolbar ? 'Minimal reading view (hide toolbar)' : 'Show formatting toolbar'}
           >
-            <Bold size={13} />
+            <SlidersHorizontal size={12} />
           </button>
+
           <button
             type="button"
-            onClick={() => editor.chain().focus().toggleItalic().run()}
-            className={toolBtn(editor.isActive('italic'))}
+            onClick={handleCopyMd}
+            className="p-1 rounded-md cursor-pointer transition-colors"
+            style={{ color: copied ? 'var(--success)' : 'var(--text-muted)' }}
+            title="Copy note as Markdown"
+          >
+            {copied ? <Check size={12} /> : <Copy size={12} />}
+          </button>
+
+          <button
+            type="button"
+            onClick={onDock}
+            className="inline-flex items-center gap-1 px-2 py-1 rounded-md text-[10.5px] font-medium transition-colors shrink-0 cursor-pointer"
             style={{
-              background: editor.isActive('italic') ? 'var(--accent)' : 'transparent',
-              color: editor.isActive('italic') ? '#ffffff' : 'var(--toolbar-btn)',
+              background: 'var(--bg-alt)',
+              color: 'var(--text)',
+              border: '1px solid var(--border)',
             }}
-            title="Italic"
+            title="Dock back into main workspace"
           >
-            <Italic size={13} />
-          </button>
-          <button
-            type="button"
-            onClick={() => editor.chain().focus().toggleUnderline().run()}
-            className={toolBtn(editor.isActive('underline'))}
-            style={{
-              background: editor.isActive('underline') ? 'var(--accent)' : 'transparent',
-              color: editor.isActive('underline') ? '#ffffff' : 'var(--toolbar-btn)',
-            }}
-            title="Underline"
-          >
-            <UnderlineIcon size={13} />
-          </button>
-          <span className="w-px h-3.5 mx-1" style={{ background: 'var(--border)' }} />
-          <button
-            type="button"
-            onClick={() => editor.chain().focus().toggleHeading({ level: 1 }).run()}
-            className={toolBtn(editor.isActive('heading', { level: 1 }))}
-            style={{
-              background: editor.isActive('heading', { level: 1 }) ? 'var(--accent)' : 'transparent',
-              color: editor.isActive('heading', { level: 1 }) ? '#ffffff' : 'var(--toolbar-btn)',
-            }}
-            title="Heading 1"
-          >
-            <Heading1 size={13} />
-          </button>
-          <button
-            type="button"
-            onClick={() => editor.chain().focus().toggleHeading({ level: 2 }).run()}
-            className={toolBtn(editor.isActive('heading', { level: 2 }))}
-            style={{
-              background: editor.isActive('heading', { level: 2 }) ? 'var(--accent)' : 'transparent',
-              color: editor.isActive('heading', { level: 2 }) ? '#ffffff' : 'var(--toolbar-btn)',
-            }}
-            title="Heading 2"
-          >
-            <Heading2 size={13} />
-          </button>
-          <span className="w-px h-3.5 mx-1" style={{ background: 'var(--border)' }} />
-          <button
-            type="button"
-            onClick={() => editor.chain().focus().toggleBulletList().run()}
-            className={toolBtn(editor.isActive('bulletList'))}
-            style={{
-              background: editor.isActive('bulletList') ? 'var(--accent)' : 'transparent',
-              color: editor.isActive('bulletList') ? '#ffffff' : 'var(--toolbar-btn)',
-            }}
-            title="Bullet List"
-          >
-            <List size={13} />
-          </button>
-          <button
-            type="button"
-            onClick={() => editor.chain().focus().toggleOrderedList().run()}
-            className={toolBtn(editor.isActive('orderedList'))}
-            style={{
-              background: editor.isActive('orderedList') ? 'var(--accent)' : 'transparent',
-              color: editor.isActive('orderedList') ? '#ffffff' : 'var(--toolbar-btn)',
-            }}
-            title="Numbered List"
-          >
-            <ListOrdered size={13} />
-          </button>
-          <button
-            type="button"
-            onClick={() => editor.chain().focus().toggleBlockquote().run()}
-            className={toolBtn(editor.isActive('blockquote'))}
-            style={{
-              background: editor.isActive('blockquote') ? 'var(--accent)' : 'transparent',
-              color: editor.isActive('blockquote') ? '#ffffff' : 'var(--toolbar-btn)',
-            }}
-            title="Quote"
-          >
-            <Quote size={13} />
-          </button>
-          <button
-            type="button"
-            onClick={() => editor.chain().focus().toggleCodeBlock().run()}
-            className={toolBtn(editor.isActive('codeBlock'))}
-            style={{
-              background: editor.isActive('codeBlock') ? 'var(--accent)' : 'transparent',
-              color: editor.isActive('codeBlock') ? '#ffffff' : 'var(--toolbar-btn)',
-            }}
-            title="Code Block"
-          >
-            <Code size={13} />
-          </button>
-          <span className="w-px h-3.5 mx-1" style={{ background: 'var(--border)' }} />
-          <button
-            type="button"
-            onClick={() => editor.chain().focus().undo().run()}
-            className={toolBtn(false)}
-            style={{ color: 'var(--toolbar-btn)' }}
-            title="Undo"
-          >
-            <Undo2 size={13} />
-          </button>
-          <button
-            type="button"
-            onClick={() => editor.chain().focus().redo().run()}
-            className={toolBtn(false)}
-            style={{ color: 'var(--toolbar-btn)' }}
-            title="Redo"
-          >
-            <Redo2 size={13} />
+            <Minimize2 size={10} />
+            Dock
           </button>
         </div>
+      </div>
+
+      {/* Collapsible Rich Toolbar */}
+      {showToolbar && (
+        <FloatingToolbar
+          editor={editor}
+          onInsertImage={() => imageInputRef.current?.click()}
+          onInsertMath={() =>
+            editor?.chain().focus().insertContent({ type: 'blockMath', attrs: { latex: '' } }).run()
+          }
+        />
       )}
 
-      {/* Scrollable Editor Surface */}
-      <div className="flex-1 overflow-y-auto px-3.5 py-3">
+      {/* Scrollable Note Canvas */}
+      <div className="flex-1 overflow-y-auto px-3.5 py-2.5">
         <EditorContent editor={editor} />
       </div>
 
-      {/* Tiny Footer Status */}
+      {/* Compact Footer */}
       <div
         className="flex items-center justify-between px-3 py-1 border-t text-[10px] shrink-0"
         style={{ background: 'var(--bg-sidebar)', borderColor: 'var(--border)', color: 'var(--text-muted)' }}
       >
-        <span>Resize or drag anywhere</span>
-        <span>
-          {syncStatus === 'syncing'
-            ? 'Syncing...'
-            : syncStatus === 'synced'
-              ? 'Synced'
-              : syncStatus === 'error'
-                ? 'Local backup'
+        <span>{words} word{words !== 1 ? 's' : ''}</span>
+        <div className="flex items-center gap-2">
+          {activeNote.expiresAt && <TempCountdown expiresAt={activeNote.expiresAt} compact />}
+          <span>
+            {syncStatus === 'syncing'
+              ? 'Syncing...'
+              : syncStatus === 'synced'
+                ? 'Synced'
                 : 'Auto-saved'}
-        </span>
+          </span>
+        </div>
       </div>
     </div>
   );

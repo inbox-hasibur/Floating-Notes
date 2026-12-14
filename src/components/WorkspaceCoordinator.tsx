@@ -6,11 +6,12 @@ import { useNoteStore } from '@/store/useNoteStore';
 import {
   connectAccountWorkspace,
   connectKeywordWorkspace,
+  connectTempWorkspace,
 } from '@/lib/workspaceActions';
 
 /**
- * Keeps Zustand workspace state synchronized with NextAuth sessions
- * or persisted Keyword spaces on initial page load / OAuth callback.
+ * Keeps Zustand workspace state synchronized with NextAuth sessions,
+ * persisted Keyword spaces, or IP-scoped 6-minute Temporary notes on load.
  */
 export default function WorkspaceCoordinator() {
   const { status } = useSession();
@@ -35,7 +36,6 @@ export default function WorkspaceCoordinator() {
 
     if (status === 'unauthenticated') {
       if (workspaceMode === 'account') {
-        // Session expired or signed out elsewhere -> reset cleanly to local scratchpad
         useNoteStore.getState().setWorkspace('local');
         useNoteStore.getState().setNotes([], null);
         useNoteStore.getState().setSyncStatus('idle');
@@ -44,6 +44,10 @@ export default function WorkspaceCoordinator() {
         if (hydratedRef.current === key) return;
         hydratedRef.current = key;
         void connectKeywordWorkspace(activeKeyword, false);
+      } else if (workspaceMode === 'temp') {
+        if (hydratedRef.current === 'temp') return;
+        hydratedRef.current = 'temp';
+        void connectTempWorkspace(false, false);
       }
     }
   }, [status, workspaceMode, activeKeyword]);

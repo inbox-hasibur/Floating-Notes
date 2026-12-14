@@ -5,13 +5,16 @@ import { useNoteStore } from '@/store/useNoteStore';
 import { useSession } from 'next-auth/react';
 import { useTheme } from 'next-themes';
 import { htmlToPlainText } from '@/lib/exporter';
+import { markdownToHtml } from '@/lib/markdownHelper';
 import { getNoteAccentHex } from '@/lib/noteColors';
 import {
+  connectTempWorkspace,
   createAndSyncNote,
   deleteAndSyncNote,
   refreshActiveCloudWorkspace,
   updateAndSyncNote,
 } from '@/lib/workspaceActions';
+import TempCountdown from './TempCountdown';
 import {
   Plus,
   Search,
@@ -26,6 +29,8 @@ import {
   RefreshCw,
   X,
   PictureInPicture2,
+  Clock,
+  FileUp,
 } from 'lucide-react';
 
 function formatRelativeTime(ts: number): string {
@@ -67,6 +72,7 @@ export default function Sidebar() {
   const [editingTitleId, setEditingTitleId] = useState<string | null>(null);
   const [editTitle, setEditTitle] = useState('');
   const editInputRef = useRef<HTMLInputElement>(null);
+  const importInputRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
     if (editingTitleId && editInputRef.current) {
@@ -122,11 +128,35 @@ export default function Sidebar() {
     setMobileSidebarOpen(false);
   };
 
-  const isCloudMode = workspaceMode === 'keyword' || workspaceMode === 'account' || status === 'authenticated';
+  const handleImportMarkdown = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
+    const raw = await file.text();
+    const isMd = file.name.toLowerCase().endsWith('.md');
+    const cleanName = file.name.replace(/\.(md|txt)$/i, '') || 'Imported Note';
+    const html = isMd ? markdownToHtml(raw) : `<p>${raw.replace(/\n/g, '<br>')}</p>`;
+    await createAndSyncNote({
+      title: cleanName,
+      content: html,
+      tags: isMd ? ['markdown'] : [],
+    });
+    setMobileSidebarOpen(false);
+  };
+
+  const isCloudMode =
+    workspaceMode === 'temp' ||
+    workspaceMode === 'keyword' ||
+    workspaceMode === 'account' ||
+    status === 'authenticated';
+
+  const earliestExpiry = notes.reduce<number | null>((min, n) => {
+    if (!n.expiresAt) return min;
+    return min === null ? n.expiresAt : Math.min(min, n.expiresAt);
+  }, null);
 
   return (
     <>
-      {/* Mobile Backdrop */}
       {mobileSidebarOpen && (
         <div
           className="fixed inset-0 z-30 bg-black/50 backdrop-blur-[2px] md:hidden"
@@ -140,7 +170,7 @@ export default function Sidebar() {
         }`}
         style={{ background: 'var(--bg-sidebar)', borderColor: 'var(--border)' }}
       >
-        {/* Top Brand Row */}
+        {/* Brand Row */}
         <div
           className="px-3.5 py-3 flex items-center justify-between border-b shrink-0"
           style={{ borderColor: 'var(--border)' }}
@@ -187,7 +217,7 @@ export default function Sidebar() {
           </div>
         </div>
 
-        {/* Workspace Switcher Pill */}
+        {/* Workspace Switcher & Primary Actions */}
         <div className="px-3 pt-3 pb-2 space-y-2 shrink-0">
           <button
             type="button"
@@ -197,11 +227,13 @@ export default function Sidebar() {
               background: 'var(--bg-alt)',
               border: '1px solid var(--border)',
             }}
-            title="Switch between Local, Keyword, Email, or Google workspace"
+            title="Switch between Temp (6m), Keyword, Email, or Google workspace"
           >
             <div className="flex items-center gap-2 min-w-0">
               {status === 'authenticated' || workspaceMode === 'account' ? (
                 <ShieldCheck size={15} style={{ color: 'var(--success)' }} className="shrink-0" />
+              ) : workspaceMode === 'temp' ? (
+                <Clock size={15} style={{ color: 'var(--warn)' }} className="shrink-0" />
               ) : workspaceMode === 'keyword' ? (
                 <KeyRound size={15} style={{ color: 'var(--warn)' }} className="shrink-0" />
               ) : (
@@ -211,28 +243,35 @@ export default function Sidebar() {
                 <div className="text-xs font-semibold truncate" style={{ color: 'var(--text)' }}>
                   {status === 'authenticated'
                     ? session?.user?.name || session?.user?.email || 'Account'
-                    : workspaceMode === 'keyword'
-                      ? `Keyword: ${activeKeyword}`
-                      : 'Local Scratchpad'}
+                    : workspaceMode === 'temp'
+                      ? 'Temporary IP Space'
+                      : workspaceMode === 'keyword'
+                        ? `Keyword: ${activeKeyword}`
+                        : 'Local Scratchpad'}
                 </div>
                 <div className="text-[10px] truncate" style={{ color: 'var(--text-muted)' }}>
                   {status === 'authenticated'
                     ? 'Private cloud sync'
-                    : workspaceMode === 'keyword'
-                      ? 'Everyday notes (no password)'
-                      : 'Tap for Keyword / Sign In'}
+                    : workspaceMode === 'temp'
+                      ? 'Auto-deletes in 6 min'
+                      : workspaceMode === 'keyword'
+                        ? 'Everyday notes (no password)'
+                        : 'Temp 6m / Keyword / Sign In'}
                 </div>
               </div>
             </div>
-            <span
-              className="text-[10px] font-medium px-2 py-0.5 rounded-md shrink-0"
-              style={{ background: 'var(--bg-card)', color: 'var(--accent)', border: '1px solid var(--border)' }}
-            >
-              Switch
-            </span>
+            {workspaceMode === 'temp' && earliestExpiry ? (
+              <TempCountdown expiresAt={earliestExpiry} compact />
+            ) : (
+              <span
+                className="text-[10px] font-medium px-2 py-0.5 rounded-md shrink-0"
+                style={{ background: 'var(--bg-card)', color: 'var(--accent)', border: '1px solid var(--border)' }}
+              >
+                Switch
+              </span>
+            )}
           </button>
 
-          {/* Primary Actions */}
           <div className="flex items-center gap-1.5">
             <button
               type="button"
@@ -243,6 +282,45 @@ export default function Sidebar() {
               <Plus size={14} />
               New Note
             </button>
+
+            <input
+              ref={importInputRef}
+              type="file"
+              accept=".md,.txt,text/markdown,text/plain"
+              onChange={handleImportMarkdown}
+              className="hidden"
+            />
+            <button
+              type="button"
+              onClick={() => importInputRef.current?.click()}
+              className="p-2 rounded-xl transition-colors cursor-pointer"
+              style={{
+                background: 'var(--bg-alt)',
+                border: '1px solid var(--border)',
+                color: 'var(--text-muted)',
+              }}
+              title="Import .md or .txt file"
+              aria-label="Import markdown file"
+            >
+              <FileUp size={14} />
+            </button>
+
+            {workspaceMode !== 'temp' && status !== 'authenticated' && (
+              <button
+                type="button"
+                onClick={() => void connectTempWorkspace(false, true)}
+                className="p-2 rounded-xl transition-colors cursor-pointer"
+                style={{
+                  background: 'var(--bg-alt)',
+                  border: '1px solid var(--border)',
+                  color: 'var(--warn)',
+                }}
+                title="Open 6-minute Temporary IP Note (no keyword needed)"
+                aria-label="Open 6-minute temporary note"
+              >
+                <Clock size={14} />
+              </button>
+            )}
 
             {isCloudMode && (
               <button
@@ -263,7 +341,6 @@ export default function Sidebar() {
             )}
           </div>
 
-          {/* Search Input */}
           <div
             className="flex items-center gap-2 px-2.5 py-1.5 rounded-xl"
             style={{
@@ -304,7 +381,7 @@ export default function Sidebar() {
               </p>
               <p className="text-[11px] mt-1" style={{ color: 'var(--text-muted)' }}>
                 {notes.length === 0
-                  ? 'Tap New Note to start writing.'
+                  ? 'Tap New Note or drop a .md file.'
                   : 'Try another search term.'}
               </p>
             </div>
@@ -375,7 +452,6 @@ export default function Sidebar() {
                       )}
                     </div>
 
-                    {/* Card Quick Actions */}
                     <div className="flex items-center gap-0.5 shrink-0 opacity-100 md:opacity-0 md:group-hover:opacity-100 transition-opacity">
                       <button
                         type="button"
@@ -421,7 +497,6 @@ export default function Sidebar() {
                     </div>
                   </div>
 
-                  {/* Snippet & Metadata */}
                   <p
                     className="text-[11px] truncate mt-1"
                     style={{ color: 'var(--text-muted)' }}
@@ -441,14 +516,21 @@ export default function Sidebar() {
                         </span>
                       ))}
                     </div>
-                    <span className="text-[10px] shrink-0 flex items-center gap-1" style={{ color: 'var(--text-muted)' }}>
-                      {isFloatingThis && (
-                        <span style={{ color: 'var(--accent)' }} title="Currently floating">
-                          ●
-                        </span>
-                      )}
-                      {formatRelativeTime(note.updatedAt)}
-                    </span>
+                    {note.expiresAt ? (
+                      <TempCountdown expiresAt={note.expiresAt} compact />
+                    ) : (
+                      <span
+                        className="text-[10px] shrink-0 flex items-center gap-1"
+                        style={{ color: 'var(--text-muted)' }}
+                      >
+                        {isFloatingThis && (
+                          <span style={{ color: 'var(--accent)' }} title="Currently floating">
+                            ●
+                          </span>
+                        )}
+                        {formatRelativeTime(note.updatedAt)}
+                      </span>
+                    )}
                   </div>
                 </div>
               );

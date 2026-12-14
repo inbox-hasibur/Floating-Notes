@@ -1,6 +1,6 @@
 import type { Note, NoteColor } from '@/store/useNoteStore';
 
-export type CloudMode = 'account' | 'keyword';
+export type CloudMode = 'account' | 'keyword' | 'temp';
 
 export interface CloudNote {
   id?: string;
@@ -11,6 +11,7 @@ export interface CloudNote {
   color: string;
   isPinned?: boolean;
   updatedAt: number | string;
+  expiresAt?: number | string | null;
 }
 
 const VALID_COLORS = new Set<NoteColor>(['default', 'blue', 'emerald', 'amber', 'rose', 'violet']);
@@ -24,6 +25,12 @@ function normalizeCloudNote(raw: CloudNote): Note {
       : raw.updatedAt
         ? new Date(raw.updatedAt).getTime()
         : Date.now();
+  const expiresAt =
+    typeof raw.expiresAt === 'number'
+      ? raw.expiresAt
+      : raw.expiresAt
+        ? new Date(raw.expiresAt).getTime()
+        : null;
 
   return {
     id,
@@ -33,11 +40,14 @@ function normalizeCloudNote(raw: CloudNote): Note {
     color,
     isPinned: Boolean(raw.isPinned),
     updatedAt: Number.isFinite(updatedAt) ? updatedAt : Date.now(),
+    ...(expiresAt && Number.isFinite(expiresAt) ? { expiresAt } : {}),
   };
 }
 
 function getEndpoint(mode: CloudMode): string {
-  return mode === 'keyword' ? '/api/keyword/notes' : '/api/notes';
+  if (mode === 'keyword') return '/api/keyword/notes';
+  if (mode === 'temp') return '/api/temp/notes';
+  return '/api/notes';
 }
 
 function buildHeaders(mode: CloudMode, keyword?: string, json = false): HeadersInit {
@@ -88,7 +98,7 @@ export async function clearKeywordSession(): Promise<void> {
 }
 
 /**
- * Fetch all notes from either the signed-in account or active keyword space.
+ * Fetch all active notes from Account, Keyword, or IP-scoped Temporary space.
  */
 export async function fetchWorkspaceNotes(
   mode: CloudMode,
@@ -211,8 +221,17 @@ export async function deleteCloudNoteByMode(
 }
 
 /**
- * Legacy helper preserved for compatibility: merges localStorage notes into account cloud.
+ * Clear all temporary IP notes immediately.
  */
+export async function clearAllTempNotes(): Promise<boolean> {
+  try {
+    const res = await fetch('/api/temp/notes?all=true', { method: 'DELETE' });
+    return res.ok;
+  } catch {
+    return false;
+  }
+}
+
 export async function migrateLocalToCloud(): Promise<Note[]> {
   const stored = localStorage.getItem('floating-notes-storage');
   if (!stored) return [];

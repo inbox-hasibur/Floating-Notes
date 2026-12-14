@@ -8,6 +8,7 @@ export interface SerializedCloudNote {
   color: string;
   isPinned: boolean;
   updatedAt: number;
+  expiresAt?: number | null;
 }
 
 /**
@@ -29,6 +30,14 @@ export function serializeNote(doc: Record<string, unknown>): SerializedCloudNote
         ? new Date(updatedRaw).getTime()
         : Date.now();
 
+  const expiresRaw = doc.expiresAt;
+  const expiresAt =
+    expiresRaw instanceof Date
+      ? expiresRaw.getTime()
+      : typeof expiresRaw === 'string' || typeof expiresRaw === 'number'
+        ? new Date(expiresRaw).getTime()
+        : null;
+
   return {
     id: String(doc._id),
     title: typeof doc.title === 'string' && doc.title.trim() ? doc.title : 'Untitled',
@@ -37,6 +46,7 @@ export function serializeNote(doc: Record<string, unknown>): SerializedCloudNote
     color: typeof doc.color === 'string' ? doc.color : 'default',
     isPinned: Boolean(doc.isPinned),
     updatedAt: Number.isFinite(updatedAt) ? updatedAt : Date.now(),
+    ...(expiresAt && Number.isFinite(expiresAt) ? { expiresAt } : {}),
   };
 }
 

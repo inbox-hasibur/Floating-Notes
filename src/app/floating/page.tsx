@@ -1,37 +1,34 @@
 'use client';
 
 import { useEffect, useRef, useState, useCallback } from 'react';
-import { useEditor, EditorContent } from '@tiptap/react';
-import StarterKit from '@tiptap/starter-kit';
-import Placeholder from '@tiptap/extension-placeholder';
-import Underline from '@tiptap/extension-underline';
+import { useEditor, EditorContent, type Editor as TipTapEditor } from '@tiptap/react';
 import { broadcastSyncEvent, subscribeSyncEvents } from '@/lib/floating';
-import { updateCloudNote } from '@/lib/migrate';
 import {
-  Bold,
-  Italic,
-  Underline as UnderlineIcon,
-  Heading1,
-  Heading2,
-  List,
-  ListOrdered,
-  Quote,
-  Code,
-  Undo2,
-  Redo2,
-  Pin,
-  X,
-} from 'lucide-react';
+  createNoteExtensions,
+  handleRichDrop,
+  handleRichPaste,
+} from '@/lib/editorExtensions';
+import { htmlToMarkdown, htmlToPlainText } from '@/lib/exporter';
+import { fileToCompressedDataUrl } from '@/lib/imageHelper';
+import { updateCloudNote } from '@/lib/migrate';
+import { getNoteAccentHex } from '@/lib/noteColors';
+import FloatingToolbar from '@/components/FloatingToolbar';
+import TempCountdown from '@/components/TempCountdown';
+import { Pin, SlidersHorizontal, Copy, Check, X } from 'lucide-react';
+
+interface StoredNoteItem {
+  id: string;
+  title?: string;
+  content?: string;
+  color?: string;
+  updatedAt?: number;
+  expiresAt?: number | null;
+}
 
 interface StoredWorkspace {
   state?: {
-    notes?: Array<{
-      id: string;
-      title?: string;
-      content?: string;
-      updatedAt?: number;
-    }>;
-    workspaceMode?: 'local' | 'keyword' | 'account';
+    notes?: StoredNoteItem[];
+    workspaceMode?: 'local' | 'temp' | 'keyword' | 'account';
     activeKeyword?: string;
   };
 }
@@ -49,6 +46,9 @@ export default function FloatingPage() {
   const noteIdRef = useRef<string | null>(null);
   const debounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const pinRef = useRef<ReturnType<typeof setInterval> | null>(null);
+  const editorRef = useRef<TipTapEditor | null>(null);
+  const imageInputRef = useRef<HTMLInputElement>(null);
+
   const initialNoteId =
     typeof window !== 'undefined'
       ? new URLSearchParams(window.location.search).get('noteId') || ''
@@ -57,14 +57,22 @@ export default function FloatingPage() {
   const initialNote = initialStored?.state?.notes?.find((n) => n.id === initialNoteId);
 
   const [noteTitle, setNoteTitle] = useState(() => initialNote?.title || 'Note');
+  const [noteColor, setNoteColor] = useState(() => initialNote?.color || 'default');
+  const [expiresAt, setExpiresAt] = useState<number | null>(() => initialNote?.expiresAt || null);
   const [isPinned, setIsPinned] = useState(true);
+  const [showToolbar, setShowToolbar] = useState(true);
+  const [copied, setCopied] = useState(false);
+  const [wordCount, setWordCount] = useState(() => {
+    const txt = htmlToPlainText(initialNote?.content || '');
+    return txt ? txt.split(/\s+/).filter(Boolean).length : 0;
+  });
 
   const saveContent = useCallback((html: string, nextTitle?: string) => {
     const id = noteIdRef.current;
     if (!id) return;
 
     const now = Date.now();
-    let workspaceMode: 'local' | 'keyword' | 'account' = 'local';
+    let workspaceMode: 'local' | 'temp' | 'keyword' | 'account' = 'local';
     let activeKeyword = '';
 
     try {
@@ -91,8 +99,10 @@ export default function FloatingPage() {
       updatedAt: now,
     });
 
-    // If connected to cloud workspace and using MongoDB ObjectId, sync directly too
-    if (/^[a-f0-9]{24}$/i.test(id) && (workspaceMode === 'account' || workspaceMode === 'keyword')) {
+    if (
+      (/^[a-f0-9]{24}$/i.test(id) || id.startsWith('tmp-')) &&
+      (workspaceMode === 'account' || workspaceMode === 'keyword' || workspaceMode === 'temp')
+    ) {
       void updateCloudNote(
         id,
         nextTitle !== undefined ? { content: html, title: nextTitle } : { content: html },
@@ -104,26 +114,33 @@ export default function FloatingPage() {
 
   const editor = useEditor({
     immediatelyRender: false,
-    extensions: [
-      StarterKit.configure({ heading: { levels: [1, 2] } }),
-      Placeholder.configure({ placeholder: 'Write floating note...' }),
-      Underline,
-    ],
+    extensions: createNoteExtensions('Write floating note (paste image / $LaTeX$ / .md)...', [1, 2]),
     content: initialNote?.content || '',
     editorProps: {
       attributes: {
-        class: 'ProseMirror focus:outline-none text-sm leading-relaxed min-h-[100px]',
+        class: 'ProseMirror focus:outline-none text-[13.5px] leading-relaxed min-h-[110px]',
       },
+      handlePaste: (_view, event) => handleRichPaste(editorRef.current, event),
+      handleDrop: (_view, event) => handleRichDrop(editorRef.current, event),
+    },
+    onCreate: ({ editor: ed }) => {
+      editorRef.current = ed;
     },
     onUpdate: ({ editor: ed }) => {
       if (!noteIdRef.current) return;
       const html = ed.getHTML();
+      const txt = htmlToPlainText(html);
+      setWordCount(txt ? txt.split(/\s+/).filter(Boolean).length : 0);
       if (debounceRef.current) clearTimeout(debounceRef.current);
       debounceRef.current = setTimeout(() => {
         saveContent(html);
       }, 400);
     },
   });
+
+  useEffect(() => {
+    editorRef.current = editor;
+  }, [editor]);
 
   const syncFromStorage = useCallback(() => {
     const id = noteIdRef.current;
@@ -133,15 +150,18 @@ export default function FloatingPage() {
     if (!note) return;
 
     if (note.title) setNoteTitle(note.title);
+    if (note.color) setNoteColor(note.color);
+    setExpiresAt(note.expiresAt || null);
     if (typeof note.content === 'string') {
       const isFocused = document.activeElement?.closest('.ProseMirror');
       if (!isFocused && editor.getHTML() !== note.content) {
         editor.commands.setContent(note.content);
+        const txt = htmlToPlainText(note.content);
+        setWordCount(txt ? txt.split(/\s+/).filter(Boolean).length : 0);
       }
     }
   }, [editor]);
 
-  // Always-on-top focus assist for fallback popup window
   useEffect(() => {
     if (!isPinned) {
       if (pinRef.current) clearInterval(pinRef.current);
@@ -168,7 +188,6 @@ export default function FloatingPage() {
     noteIdRef.current = id;
     document.title = `${params.get('title') || 'Note'} - FloatNote`;
 
-    syncFromStorage();
     const poll = setInterval(syncFromStorage, 800);
 
     const onStorage = (e: StorageEvent) => {
@@ -194,21 +213,53 @@ export default function FloatingPage() {
     };
   }, [editor, syncFromStorage]);
 
+  const accentHex = getNoteAccentHex(noteColor) || 'var(--accent)';
+
+  const handleImagePick = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file || !editor) return;
+    try {
+      const src = await fileToCompressedDataUrl(file);
+      editor.chain().focus().setImage({ src }).run();
+    } catch {}
+  };
+
+  const handleCopyMd = async () => {
+    const md = htmlToMarkdown(editor?.getHTML() || '');
+    try {
+      await navigator.clipboard.writeText(`# ${noteTitle}\n\n${md}`);
+      setCopied(true);
+      setTimeout(() => setCopied(false), 1500);
+    } catch {}
+  };
+
   return (
     <div
       className="h-screen w-screen flex flex-col overflow-hidden"
       style={{ background: 'var(--bg)', color: 'var(--text)' }}
     >
-      {/* Title Header */}
+      <input
+        ref={imageInputRef}
+        type="file"
+        accept="image/*"
+        onChange={handleImagePick}
+        className="hidden"
+      />
+
+      {/* Top Accent Strip */}
+      <div className="h-[2.5px] w-full shrink-0" style={{ background: accentHex }} />
+
+      {/* Header */}
       <div
-        className="flex items-center justify-between gap-2 px-3 py-2 border-b shrink-0"
+        className="flex items-center justify-between gap-2 px-2.5 h-[38px] border-b shrink-0"
         style={{ background: 'var(--bg-sidebar)', borderColor: 'var(--border)' }}
       >
         <div className="flex items-center gap-2 min-w-0 flex-1">
           <button
             type="button"
             onClick={() => setIsPinned((p) => !p)}
-            className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-full text-[10px] font-semibold cursor-pointer shrink-0"
+            className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-full text-[9.5px] font-bold cursor-pointer shrink-0"
             style={{
               background: isPinned
                 ? 'color-mix(in srgb, var(--success) 16%, transparent)'
@@ -217,63 +268,77 @@ export default function FloatingPage() {
             }}
             title={isPinned ? 'Unpin focus mode' : 'Pin window focus'}
           >
-            <Pin size={10} />
+            <Pin size={9} />
             {isPinned ? 'PINNED' : 'PIN'}
           </button>
-          <span className="text-xs font-semibold truncate" style={{ color: 'var(--text)' }}>
-            {noteTitle}
-          </span>
+          <input
+            type="text"
+            value={noteTitle}
+            onChange={(e) => {
+              const next = e.target.value;
+              setNoteTitle(next);
+              saveContent(editor?.getHTML() || '', next);
+            }}
+            aria-label="Popup note title"
+            className="min-w-0 flex-1 bg-transparent text-xs font-semibold outline-none truncate"
+            style={{ color: 'var(--text)' }}
+          />
         </div>
-        <button
-          type="button"
-          onClick={() => window.close()}
-          className="p-1 rounded hover:opacity-80 cursor-pointer shrink-0"
-          style={{ color: 'var(--text-muted)' }}
-          title="Close floating window"
-        >
-          <X size={14} />
-        </button>
+
+        <div className="flex items-center gap-1 shrink-0">
+          <button
+            type="button"
+            onClick={() => setShowToolbar((v) => !v)}
+            className="p-1 rounded-md cursor-pointer"
+            style={{
+              background: showToolbar ? 'var(--accent-soft)' : 'transparent',
+              color: showToolbar ? 'var(--accent)' : 'var(--text-muted)',
+            }}
+            title={showToolbar ? 'Hide formatting bar' : 'Show formatting bar'}
+          >
+            <SlidersHorizontal size={12} />
+          </button>
+          <button
+            type="button"
+            onClick={handleCopyMd}
+            className="p-1 rounded-md cursor-pointer"
+            style={{ color: copied ? 'var(--success)' : 'var(--text-muted)' }}
+            title="Copy as Markdown"
+          >
+            {copied ? <Check size={12} /> : <Copy size={12} />}
+          </button>
+          <button
+            type="button"
+            onClick={() => window.close()}
+            className="p-1 rounded hover:opacity-80 cursor-pointer shrink-0"
+            style={{ color: 'var(--text-muted)' }}
+            title="Close floating window"
+          >
+            <X size={14} />
+          </button>
+        </div>
       </div>
 
-      {/* Formatting Toolbar */}
-      {editor && (
-        <div
-          className="flex items-center gap-0.5 px-2 py-1 border-b overflow-x-auto no-scrollbar shrink-0"
-          style={{ background: 'var(--toolbar-bg)', borderColor: 'var(--border)' }}
-        >
-          {[
-            { active: editor.isActive('bold'), fn: () => editor.chain().focus().toggleBold().run(), icon: <Bold size={13} />, label: 'Bold' },
-            { active: editor.isActive('italic'), fn: () => editor.chain().focus().toggleItalic().run(), icon: <Italic size={13} />, label: 'Italic' },
-            { active: editor.isActive('underline'), fn: () => editor.chain().focus().toggleUnderline().run(), icon: <UnderlineIcon size={13} />, label: 'Underline' },
-            { active: editor.isActive('heading', { level: 1 }), fn: () => editor.chain().focus().toggleHeading({ level: 1 }).run(), icon: <Heading1 size={13} />, label: 'H1' },
-            { active: editor.isActive('heading', { level: 2 }), fn: () => editor.chain().focus().toggleHeading({ level: 2 }).run(), icon: <Heading2 size={13} />, label: 'H2' },
-            { active: editor.isActive('bulletList'), fn: () => editor.chain().focus().toggleBulletList().run(), icon: <List size={13} />, label: 'Bullets' },
-            { active: editor.isActive('orderedList'), fn: () => editor.chain().focus().toggleOrderedList().run(), icon: <ListOrdered size={13} />, label: 'Numbers' },
-            { active: editor.isActive('blockquote'), fn: () => editor.chain().focus().toggleBlockquote().run(), icon: <Quote size={13} />, label: 'Quote' },
-            { active: editor.isActive('codeBlock'), fn: () => editor.chain().focus().toggleCodeBlock().run(), icon: <Code size={13} />, label: 'Code' },
-            { active: false, fn: () => editor.chain().focus().undo().run(), icon: <Undo2 size={13} />, label: 'Undo' },
-            { active: false, fn: () => editor.chain().focus().redo().run(), icon: <Redo2 size={13} />, label: 'Redo' },
-          ].map((item) => (
-            <button
-              key={item.label}
-              type="button"
-              onClick={item.fn}
-              title={item.label}
-              className="p-1.5 rounded cursor-pointer transition-colors"
-              style={{
-                background: item.active ? 'var(--accent)' : 'transparent',
-                color: item.active ? '#ffffff' : 'var(--toolbar-btn)',
-              }}
-            >
-              {item.icon}
-            </button>
-          ))}
-        </div>
+      {showToolbar && (
+        <FloatingToolbar
+          editor={editor}
+          onInsertImage={() => imageInputRef.current?.click()}
+          onInsertMath={() =>
+            editor?.chain().focus().insertContent({ type: 'blockMath', attrs: { latex: '' } }).run()
+          }
+        />
       )}
 
-      {/* Editor Canvas */}
-      <div className="flex-1 overflow-y-auto px-3.5 py-3">
+      <div className="flex-1 overflow-y-auto px-3.5 py-2.5">
         <EditorContent editor={editor} />
+      </div>
+
+      <div
+        className="flex items-center justify-between px-3 py-1 border-t text-[10px] shrink-0"
+        style={{ background: 'var(--bg-sidebar)', borderColor: 'var(--border)', color: 'var(--text-muted)' }}
+      >
+        <span>{wordCount} word{wordCount !== 1 ? 's' : ''}</span>
+        {expiresAt ? <TempCountdown expiresAt={expiresAt} compact /> : <span>Synced</span>}
       </div>
     </div>
   );

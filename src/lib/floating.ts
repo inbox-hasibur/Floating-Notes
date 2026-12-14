@@ -59,6 +59,10 @@ function copyStylesToWindow(targetWin: Window): void {
   const srcDoc = document;
   const dstDoc = targetWin.document;
 
+  const base = dstDoc.createElement('base');
+  base.href = window.location.origin + '/';
+  dstDoc.head.appendChild(base);
+
   dstDoc.documentElement.className = srcDoc.documentElement.className;
   dstDoc.documentElement.style.colorScheme = srcDoc.documentElement.style.colorScheme;
 

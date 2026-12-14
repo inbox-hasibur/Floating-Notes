@@ -2,7 +2,7 @@ import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
 
 export type NoteColor = 'default' | 'blue' | 'emerald' | 'amber' | 'rose' | 'violet';
-export type WorkspaceMode = 'local' | 'keyword' | 'account';
+export type WorkspaceMode = 'local' | 'temp' | 'keyword' | 'account';
 export type SyncStatus = 'idle' | 'syncing' | 'synced' | 'error';
 
 export interface Note {
@@ -13,6 +13,7 @@ export interface Note {
   color: NoteColor;
   isPinned: boolean;
   updatedAt: number;
+  expiresAt?: number | null;
 }
 
 interface NoteState {
@@ -47,6 +48,10 @@ interface NoteState {
 
 export function isMongoId(id: string): boolean {
   return /^[a-f0-9]{24}$/i.test(id);
+}
+
+export function isSyncedCloudId(id: string): boolean {
+  return isMongoId(id) || id.startsWith('tmp-');
 }
 
 export const useNoteStore = create<NoteState>()(
@@ -84,6 +89,7 @@ export const useNoteStore = create<NoteState>()(
           color: initial?.color || 'default',
           isPinned: Boolean(initial?.isPinned),
           updatedAt: initial?.updatedAt || now,
+          ...(initial?.expiresAt ? { expiresAt: initial.expiresAt } : {}),
         };
         set((state) => ({
           notes: [newNote, ...state.notes],
@@ -101,7 +107,6 @@ export const useNoteStore = create<NoteState>()(
               n.id === tempId
                 ? {
                     ...serverNote,
-                    // Preserve any newer edits typed while POST was in flight
                     title: n.updatedAt > serverNote.updatedAt ? n.title : serverNote.title,
                     content: n.updatedAt > serverNote.updatedAt ? n.content : serverNote.content,
                   }

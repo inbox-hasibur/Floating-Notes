@@ -1,20 +1,31 @@
 'use client';
 
 import { useState, useRef, useEffect } from 'react';
-import { useEditor, EditorContent } from '@tiptap/react';
-import StarterKit from '@tiptap/starter-kit';
-import Placeholder from '@tiptap/extension-placeholder';
-import Underline from '@tiptap/extension-underline';
+import { useEditor, EditorContent, type Editor as TipTapEditor } from '@tiptap/react';
 import { useNoteStore } from '@/store/useNoteStore';
+import {
+  createNoteExtensions,
+  handleRichDrop,
+  handleRichPaste,
+} from '@/lib/editorExtensions';
+import { getNoteAccentHex } from '@/lib/noteColors';
 import { updateAndSyncNote } from '@/lib/workspaceActions';
-import { GripHorizontal, Minus, Maximize2, X, Bold, Italic, List } from 'lucide-react';
+import FloatingToolbar from './FloatingToolbar';
+import TempCountdown from './TempCountdown';
+import {
+  GripHorizontal,
+  Minus,
+  Maximize2,
+  X,
+  SlidersHorizontal,
+} from 'lucide-react';
 
 function getInitialGeometry() {
   if (typeof window === 'undefined') {
-    return { pos: { x: 16, y: 80 }, size: { width: 320, height: 260 } };
+    return { pos: { x: 16, y: 80 }, size: { width: 320, height: 280 } };
   }
-  const w = Math.min(340, window.innerWidth - 24);
-  const h = Math.min(280, Math.round(window.innerHeight * 0.45));
+  const w = Math.min(350, window.innerWidth - 24);
+  const h = Math.min(300, Math.round(window.innerHeight * 0.46));
   return {
     size: { width: w, height: h },
     pos: {
@@ -29,6 +40,7 @@ function FloatingMiniPadInner() {
   const activeNote = notes.find((n) => n.id === activeNoteId);
 
   const [collapsed, setCollapsed] = useState(false);
+  const [showToolbar, setShowToolbar] = useState(true);
   const [pos, setPos] = useState(() => getInitialGeometry().pos);
   const [size, setSize] = useState(() => getInitialGeometry().size);
   const dragState = useRef({
@@ -47,6 +59,7 @@ function FloatingMiniPadInner() {
   });
   const debounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const activeIdRef = useRef<string | null>(activeNoteId);
+  const editorRef = useRef<TipTapEditor | null>(null);
 
   useEffect(() => {
     activeIdRef.current = activeNoteId;
@@ -54,16 +67,17 @@ function FloatingMiniPadInner() {
 
   const editor = useEditor({
     immediatelyRender: false,
-    extensions: [
-      StarterKit.configure({ heading: { levels: [1, 2] } }),
-      Placeholder.configure({ placeholder: 'Quick floating note...' }),
-      Underline,
-    ],
+    extensions: createNoteExtensions('Quick floating note (paste image / $LaTeX$)...', [1, 2]),
     content: activeNote?.content || '',
     editorProps: {
       attributes: {
         class: 'ProseMirror focus:outline-none text-xs leading-relaxed min-h-[100px]',
       },
+      handlePaste: (_view, event) => handleRichPaste(editorRef.current, event),
+      handleDrop: (_view, event) => handleRichDrop(editorRef.current, event),
+    },
+    onCreate: ({ editor: ed }) => {
+      editorRef.current = ed;
     },
     onUpdate: ({ editor: ed }) => {
       const targetId = activeIdRef.current;
@@ -75,6 +89,10 @@ function FloatingMiniPadInner() {
       }, 350);
     },
   });
+
+  useEffect(() => {
+    editorRef.current = editor;
+  }, [editor]);
 
   useEffect(() => {
     if (!editor || !activeNote) return;
@@ -102,7 +120,7 @@ function FloatingMiniPadInner() {
         const maxH = window.innerHeight - pos.y - 8;
         setSize({
           width: Math.min(maxW, Math.max(240, resizeState.current.origW + dx)),
-          height: Math.min(maxH, Math.max(160, resizeState.current.origH + dy)),
+          height: Math.min(maxH, Math.max(170, resizeState.current.origH + dy)),
         });
       }
     };
@@ -128,19 +146,23 @@ function FloatingMiniPadInner() {
 
   if (!activeNote) return null;
 
+  const accentHex = getNoteAccentHex(activeNote.color) || 'var(--accent)';
+
   return (
     <div
       className="fixed z-50 rounded-xl shadow-2xl flex flex-col overflow-hidden"
       style={{
         left: pos.x,
         top: pos.y,
-        width: collapsed ? Math.min(size.width, 240) : size.width,
+        width: collapsed ? Math.min(size.width, 250) : size.width,
         height: collapsed ? 42 : size.height,
         background: 'var(--bg-card)',
         border: '1px solid var(--border-strong)',
         boxShadow: '0 18px 48px var(--popup-shadow)',
       }}
     >
+      <div className="h-[2.5px] w-full shrink-0" style={{ background: accentHex }} />
+
       {/* Drag Header */}
       <div
         onPointerDown={(e) => {
@@ -153,7 +175,7 @@ function FloatingMiniPadInner() {
             origY: pos.y,
           };
         }}
-        className="flex items-center justify-between gap-2 px-2.5 h-[42px] border-b touch-none select-none cursor-grab active:cursor-grabbing shrink-0"
+        className="flex items-center justify-between gap-2 px-2.5 h-[39px] border-b touch-none select-none cursor-grab active:cursor-grabbing shrink-0"
         style={{ background: 'var(--bg-sidebar)', borderColor: 'var(--border)' }}
       >
         <div className="flex items-center gap-1.5 min-w-0 flex-1">
@@ -161,8 +183,20 @@ function FloatingMiniPadInner() {
           <span className="text-xs font-semibold truncate" style={{ color: 'var(--text)' }}>
             {activeNote.title || 'Untitled Note'}
           </span>
+          {activeNote.expiresAt && <TempCountdown expiresAt={activeNote.expiresAt} compact />}
         </div>
         <div className="flex items-center gap-1 shrink-0">
+          {!collapsed && (
+            <button
+              type="button"
+              onClick={() => setShowToolbar((v) => !v)}
+              className="p-1 rounded cursor-pointer"
+              style={{ color: showToolbar ? 'var(--accent)' : 'var(--text-muted)' }}
+              title="Toggle toolbar"
+            >
+              <SlidersHorizontal size={12} />
+            </button>
+          )}
           <button
             type="button"
             onClick={() => setCollapsed((c) => !c)}
@@ -186,52 +220,19 @@ function FloatingMiniPadInner() {
 
       {!collapsed && (
         <>
-          {editor && (
-            <div
-              className="flex items-center gap-1 px-2 py-1 border-b shrink-0"
-              style={{ background: 'var(--toolbar-bg)', borderColor: 'var(--border)' }}
-            >
-              <button
-                type="button"
-                onClick={() => editor.chain().focus().toggleBold().run()}
-                className="p-1 rounded cursor-pointer"
-                style={{
-                  background: editor.isActive('bold') ? 'var(--accent)' : 'transparent',
-                  color: editor.isActive('bold') ? '#ffffff' : 'var(--toolbar-btn)',
-                }}
-              >
-                <Bold size={12} />
-              </button>
-              <button
-                type="button"
-                onClick={() => editor.chain().focus().toggleItalic().run()}
-                className="p-1 rounded cursor-pointer"
-                style={{
-                  background: editor.isActive('italic') ? 'var(--accent)' : 'transparent',
-                  color: editor.isActive('italic') ? '#ffffff' : 'var(--toolbar-btn)',
-                }}
-              >
-                <Italic size={12} />
-              </button>
-              <button
-                type="button"
-                onClick={() => editor.chain().focus().toggleBulletList().run()}
-                className="p-1 rounded cursor-pointer"
-                style={{
-                  background: editor.isActive('bulletList') ? 'var(--accent)' : 'transparent',
-                  color: editor.isActive('bulletList') ? '#ffffff' : 'var(--toolbar-btn)',
-                }}
-              >
-                <List size={12} />
-              </button>
-            </div>
+          {showToolbar && (
+            <FloatingToolbar
+              editor={editor}
+              onInsertMath={() =>
+                editor?.chain().focus().insertContent({ type: 'blockMath', attrs: { latex: '' } }).run()
+              }
+            />
           )}
 
           <div className="flex-1 overflow-y-auto px-3 py-2.5">
             <EditorContent editor={editor} />
           </div>
 
-          {/* Corner Resize Handle */}
           <div
             onPointerDown={(e) => {
               e.stopPropagation();
