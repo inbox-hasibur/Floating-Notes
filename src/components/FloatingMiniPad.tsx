@@ -13,9 +13,12 @@ import { htmlToMarkdown, htmlToPlainText } from '@/lib/exporter';
 import { fileToCompressedDataUrl } from '@/lib/imageHelper';
 import { getNoteAccentHex } from '@/lib/noteColors';
 import {
+  closeGlobalCanvasPiP,
+  isGlobalCanvasPiPActive,
   isVideoPiPSupported,
-  startCanvasPiPSession,
-  type CanvasPiPSession,
+  openGlobalCanvasPiP,
+  subscribeGlobalCanvasPiP,
+  updateGlobalCanvasPiP,
 } from '@/lib/canvasPiP';
 import { updateAndSyncNote } from '@/lib/workspaceActions';
 import FloatingToolbar from './FloatingToolbar';
@@ -53,7 +56,7 @@ function FloatingMiniPadInner() {
   const [collapsed, setCollapsed] = useState(false);
   const [showToolbar, setShowToolbar] = useState(false);
   const [copied, setCopied] = useState(false);
-  const [videoPipActive, setVideoPipActive] = useState(false);
+  const [videoPipActive, setVideoPipActive] = useState(() => isGlobalCanvasPiPActive());
   const [pos, setPos] = useState(() => getInitialGeometry().pos);
   const [size, setSize] = useState(() => getInitialGeometry().size);
 
@@ -82,7 +85,10 @@ function FloatingMiniPadInner() {
   const editorRef = useRef<TipTapEditor | null>(null);
   const padWrapperRef = useRef<HTMLDivElement>(null);
   const imageInputRef = useRef<HTMLInputElement>(null);
-  const canvasPipRef = useRef<CanvasPiPSession | null>(null);
+
+  useEffect(() => {
+    return subscribeGlobalCanvasPiP(setVideoPipActive);
+  }, []);
 
   useEffect(() => {
     activeIdRef.current = activeNoteId;
@@ -129,24 +135,13 @@ function FloatingMiniPadInner() {
       editor.commands.setContent(activeNote.content || '', { emitUpdate: false });
     }
 
-    if (canvasPipRef.current) {
-      canvasPipRef.current.update(
-        activeNote.title,
-        htmlToPlainText(activeNote.content || ''),
-        getNoteAccentHex(activeNote.color),
-        resolvedTheme !== 'light'
-      );
-    }
+    updateGlobalCanvasPiP(
+      activeNote.title,
+      htmlToPlainText(activeNote.content || ''),
+      getNoteAccentHex(activeNote.color),
+      resolvedTheme !== 'light'
+    );
   }, [activeNote, editor, resolvedTheme]);
-
-  useEffect(() => {
-    return () => {
-      if (canvasPipRef.current) {
-        void canvasPipRef.current.close();
-        canvasPipRef.current = null;
-      }
-    };
-  }, []);
 
   useEffect(() => {
     const onPointerMove = (e: PointerEvent) => {
@@ -209,26 +204,16 @@ function FloatingMiniPadInner() {
   };
 
   const handleToggleMobilePip = async () => {
-    if (canvasPipRef.current) {
-      await canvasPipRef.current.close();
-      canvasPipRef.current = null;
-      setVideoPipActive(false);
+    if (isGlobalCanvasPiPActive()) {
+      await closeGlobalCanvasPiP();
       return;
     }
-    const session = await startCanvasPiPSession(
+    await openGlobalCanvasPiP(
       activeNote.title,
       htmlToPlainText(activeNote.content || ''),
       getNoteAccentHex(activeNote.color),
-      resolvedTheme !== 'light',
-      () => {
-        canvasPipRef.current = null;
-        setVideoPipActive(false);
-      }
+      resolvedTheme !== 'light'
     );
-    if (session) {
-      canvasPipRef.current = session;
-      setVideoPipActive(true);
-    }
   };
 
   return (
@@ -333,7 +318,10 @@ function FloatingMiniPadInner() {
           </button>
           <button
             type="button"
-            onClick={() => setMobileFloatingOpen(false)}
+            onClick={() => {
+              void closeGlobalCanvasPiP();
+              setMobileFloatingOpen(false);
+            }}
             className="p-1 rounded hover:opacity-80 cursor-pointer"
             style={{ color: 'var(--text-muted)' }}
             title="Dock note"

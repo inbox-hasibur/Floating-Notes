@@ -63,7 +63,7 @@ function InlineMathNodeView({ node, updateAttributes, deleteNode }: NodeViewProp
           style={{
             background: 'var(--bg-alt)',
             color: 'var(--text)',
-            border: '1px solid var(--accent)',
+            border: '1px solid var(--border-strong)',
           }}
         />
       </NodeViewWrapper>
@@ -78,7 +78,7 @@ function InlineMathNodeView({ node, updateAttributes, deleteNode }: NodeViewProp
         setEditing(true);
       }}
       className="inline-flex items-center px-1 py-0.5 mx-0.5 rounded cursor-pointer transition-colors hover:opacity-85"
-      style={{ background: 'var(--accent-soft)' }}
+      style={{ background: 'var(--bg-alt)', border: '1px solid var(--border)' }}
       title="Click to edit LaTeX formula"
     >
       <span
@@ -117,7 +117,7 @@ function BlockMathNodeView({ node, updateAttributes, deleteNode }: NodeViewProps
         className="my-2 p-2.5 rounded-xl"
         style={{
           background: 'var(--bg-alt)',
-          border: '1px solid var(--accent)',
+          border: '1px solid var(--border-strong)',
         }}
       >
         <div className="flex items-center justify-between text-[10px] mb-1" style={{ color: 'var(--text-muted)' }}>
@@ -125,8 +125,8 @@ function BlockMathNodeView({ node, updateAttributes, deleteNode }: NodeViewProps
           <button
             type="button"
             onClick={commit}
-            className="px-2 py-0.5 rounded text-white font-medium cursor-pointer"
-            style={{ background: 'var(--accent)' }}
+            className="px-2 py-0.5 rounded font-medium cursor-pointer"
+            style={{ background: 'var(--text)', color: 'var(--bg)' }}
           >
             Render
           </button>

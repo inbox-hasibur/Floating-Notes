@@ -26,8 +26,9 @@ Floating-Notes/
 │   └── codebase_map.md                        # This file (auto-regenerated after code/schema/route changes)
 │
 ├── public/
-│   ├── icon.svg                               # Vector PWA & favicon app badge
-│   ├── manifest.json                          # PWA manifest (display_override: ["window-controls-overlay", "standalone"])
+│   ├── icon.svg                               # Monochrome overlapping Copy/Layers PWA & favicon badge
+│   ├── manifest.json                          # PWA manifest (#09090b monochrome, window-controls-overlay, standalone)
+│   ├── preview.png                            # Live UI showcase screenshot embedded in README.md
 │   └── *.svg                                  # Static SVG assets
 │
 └── src/
@@ -276,11 +277,11 @@ flowchart TD
 - **`exporter.ts`:** `htmlToMarkdown()`, `htmlToPlainText()`, `wrapHtml()`, preserving images and LaTeX syntax cleanly.
 
 ### 5.4 Single-Layer Floating Surfaces, Pin/Unpin, Multi-Window & Mobile Canvas PiP (`floating.ts`, `canvasPiP.ts`, `FloatingDock.tsx`, `FloatingPiPContent.tsx`, `FloatingMiniPad.tsx`, `floating/page.tsx`)
-- **`FloatingDock.tsx`:** Single **`Float`** (`Layers` icon) / **`Dock`** (or **`Dock (N)`** when multiple windows are active) primary control. Default Float on desktop Chromium opens Document PiP (`350x270`, `disallowReturnToOpener: true`, cloning `<link>`/`<style>` nodes and `body.className` via `copyStylesToWindow()`). Tracks multi-window `/floating` popups via `openPopupsRef` + `openPopupIds`, offers an **Open another floating window** (`ExternalLink`) button while floating, and surfaces a 1-click **"Pin on top"** pill whenever a popup broadcasts `'request-repin'`.
+- **`FloatingDock.tsx`:** Single **`Float`** (`Layers` icon) / **`Dock`** (or **`Dock (N)`** when multiple windows are active) primary control. Desktop Chromium opens Document PiP (`350x270`, `disallowReturnToOpener: true`, cloning `<link>`/`<style>` nodes and `body.className` via `copyStylesToWindow()`); non-PiP desktop browsers open `/floating`; mobile viewports directly trigger `openGlobalCanvasPiP()` (`<video>` OS PiP outside Chrome) alongside opening `FloatingMiniPad` as an interactive in-tab editor. Tracks multi-window `/floating` popups via `openPopupsRef` + `openPopupIds`, offers an **Open another floating window** (`ExternalLink`) button while floating, and surfaces a 1-click **"Pin on top"** pill whenever a popup broadcasts `'request-repin'`.
 - **Pin / Unpin Handoff (`PiP` <-> `/floating`):** `FloatingPiPContent.tsx` renders an inline `Pin` pill beside `T` and `Copy`; clicking **Unpin** captures PiP bounds (`innerWidth`, `innerHeight`, `screenX`, `screenY`), opens `/floating?noteId=...` as an unpinned OS popup window (no focus-stealing interval), and closes PiP. Inside `/floating/page.tsx`, clicking `Pin` emits `'request-repin'` over `BroadcastChannel`, triggering **"Pin on top"** promotion in `FloatingDock.tsx` which also broadcasts `'close-popup'` once promoted.
 - **2+ Floating Windows & Zero-Loop Sync:** Desktop users can keep Document PiP open alongside multiple `/floating?noteId=...` windows (launched via `FloatingDock` or `Sidebar.tsx` card hover `ExternalLink` button). `workspaceActions.ts` (`updateAndSyncNote`) and `/floating/page.tsx` broadcast `'note-updated'` over `'floatnote-sync'`, while `Editor.tsx` (`applyIncoming`) updates any `noteId` in `useNoteStore` immediately and scopes DOM editor replacement via `document.hasFocus()` + `{ emitUpdate: false }`.
 - **No Redundant Mid Header Layer:** `FloatingPiPContent.tsx` and `/floating/page.tsx` omit any secondary `34px` header strip (`⋮⋮`, border line, duplicate `X`). The editable title (`● Title`) and hover-only action pills (`< >`, `Pin`, `T`, `Copy`) sit inside the top of the note canvas directly below the browser's single top origin strip, with `FloatingToolbar` collapsed by default until `T` is toggled.
-- **`FloatingMiniPad.tsx` + `src/lib/canvasPiP.ts`:** Interactive draggable/resizable overlay for mobile/fallback viewports, featuring a `PictureInPicture2` button that calls `startCanvasPiPSession()` to draw the live note onto an offscreen `640x360` `<canvas>` streamed into OS `<video>` Picture-in-Picture (floating read-only over other mobile apps).
+- **`FloatingMiniPad.tsx` + `src/lib/canvasPiP.ts`:** Interactive draggable/resizable overlay for mobile/fallback viewports synced with the shared singleton OS `<video>` Picture-in-Picture session (`openGlobalCanvasPiP`, `updateGlobalCanvasPiP`, `closeGlobalCanvasPiP`, `subscribeGlobalCanvasPiP`), rendering notes onto a live `640x360` `<canvas>` stream (`requestFrame` + 1s heartbeat) so notes remain floating over other mobile apps while Chrome stays open in background.
 
 ### 5.5 Auth & Keyword APIs (`auth.ts`, `/api/keyword/*`, `/api/notes`, `/api/register`)
 - **`src/lib/auth.ts`:** `resolveAuthSecret()` returns `NEXTAUTH_SECRET` / `AUTH_SECRET` or an ephemeral CSPRNG secret when unset locally so `/api/auth/*` and `/api/notes` return clean `200`/`401` instead of `500`.
@@ -297,8 +298,8 @@ Click "Float" in Editor (FloatingDock.tsx)
   ├─> Desktop Non-PiP (Firefox / older browsers):
   │     Opens /floating popup -> BroadcastChannel + localStorage sync
   └─> Mobile / Popup Blocked:
-        Opens FloatingMiniPad (touch drag/resize + editable TipTap)
-          └─> Tap PiP icon -> canvasPiP.ts streams live canvas -> OS Video PiP over other mobile apps
+        Single tap on Float -> triggers openGlobalCanvasPiP() (OS Video PiP over other apps while Chrome runs)
+                          -> opens FloatingMiniPad (touch drag/resize + TipTap edits synced live into Video PiP)
 ```
 
 ---
@@ -307,7 +308,7 @@ Click "Float" in Editor (FloatingDock.tsx)
 
 ### 7.1 Browser Platform Limits (Documented Architectural Facts)
 - **Chromium Origin Strip on Document PiP (and Wasm Reality):** Chrome and Edge enforce an OS-level origin strip (`https://floating-notes.vercel.app`) on external `documentPictureInPicture` windows and popups for anti-phishing protection; browser JavaScript or WebAssembly (even compiled from Rust, C++, or C) executes inside the browser sandbox and cannot hide, shrink, or restyle that browser frame. Only an optional external native OS shell (e.g., a lightweight **Rust/Tauri WebView2** or **C++ WebView2** companion wrapper rendering `https://floating-notes.vercel.app`) can turn off OS window decorations (`decorations: false`) completely.
-- **Mobile Video PiP Read-Only Constraint:** Mobile OS `<video>` PiP (`canvasPiP.ts`) floats notes outside the browser over any app, but OS video PiP windows do not accept keyboard text input—tapping back returns to the editable `FloatingMiniPad` or main canvas.
+- **Mobile Video PiP & Background Process Constraint:** Mobile OS `<video>` PiP (`canvasPiP.ts`) floats notes outside Chrome over other apps as long as Chrome stays alive in the background (without needing Android's `Display over other apps` permission, assuming OS Picture-in-Picture isn't disabled for Chrome in Android Settings). Swiping/closing Chrome completely terminates the web runtime, whereas Google Search's FIFA score uses a pre-installed Android system Google App overlay. Mobile Video PiP is also read-only; tapping back into Chrome edits text inside `FloatingMiniPad` or the main editor.
 - **PWA Desktop App Mode:** Installing via Chrome/Edge ("Install page as app") launches the main app using `window-controls-overlay` / `standalone` without the main browser address bar.
 
 ### 7.2 Where to Implement Future Changes

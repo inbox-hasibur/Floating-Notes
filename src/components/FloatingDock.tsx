@@ -2,7 +2,16 @@
 
 import { useState, useRef, useCallback, useEffect, useSyncExternalStore } from 'react';
 import { createPortal } from 'react-dom';
+import { useTheme } from 'next-themes';
 import { useNoteStore } from '@/store/useNoteStore';
+import { htmlToPlainText } from '@/lib/exporter';
+import { getNoteAccentHex } from '@/lib/noteColors';
+import {
+  closeGlobalCanvasPiP,
+  isVideoPiPSupported,
+  openGlobalCanvasPiP,
+  updateGlobalCanvasPiP,
+} from '@/lib/canvasPiP';
 import {
   broadcastSyncEvent,
   closeFloatingWindow,
@@ -26,6 +35,8 @@ export default function FloatingDock() {
     setMobileFloatingOpen,
   } = useNoteStore();
 
+  const { resolvedTheme } = useTheme();
+  const activeNote = notes.find((n) => n.id === activeNoteId);
   const openPopupsRef = useRef<Map<string, Window>>(new Map());
   const [openPopupIds, setOpenPopupIds] = useState<string[]>([]);
   const [repinNoteId, setRepinNoteId] = useState<string | null>(null);
@@ -117,6 +128,7 @@ export default function FloatingDock() {
       closeFloatingWindow(pipSession.win);
       setPipSession(null);
     }
+    void closeGlobalCanvasPiP();
     openPopupsRef.current.forEach((win) => closeFloatingWindow(win));
     openPopupsRef.current.clear();
     broadcastSyncEvent({ type: 'close-popup', noteId: '' });
@@ -215,7 +227,20 @@ export default function FloatingDock() {
     const title = activeNote?.title || 'Note';
 
     if (isMobileViewport()) {
-      setMobileFloatingOpen(!mobileFloatingOpen);
+      if (mobileFloatingOpen) {
+        void closeGlobalCanvasPiP();
+        setMobileFloatingOpen(false);
+        return;
+      }
+      if (isVideoPiPSupported()) {
+        await openGlobalCanvasPiP(
+          title,
+          htmlToPlainText(activeNote?.content || ''),
+          getNoteAccentHex(activeNote?.color),
+          resolvedTheme !== 'light'
+        );
+      }
+      setMobileFloatingOpen(true);
       return;
     }
 
@@ -255,9 +280,20 @@ export default function FloatingDock() {
     pipSession,
     pipSupported,
     registerPopup,
+    resolvedTheme,
     setFloatingWindowOpen,
     setMobileFloatingOpen,
   ]);
+
+  useEffect(() => {
+    if (!activeNote) return;
+    updateGlobalCanvasPiP(
+      activeNote.title,
+      htmlToPlainText(activeNote.content || ''),
+      getNoteAccentHex(activeNote.color),
+      resolvedTheme !== 'light'
+    );
+  }, [activeNote, resolvedTheme]);
 
   if (!activeNoteId) return null;
 

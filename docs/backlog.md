@@ -34,8 +34,9 @@
 - [x] Eliminated redundant mid header bar in `FloatingPiPContent.tsx` and `/floating/page.tsx` (inline canvas title + hover-only `< >` / `Pin` / `T` / `Copy` pills)
 - [x] Floating window **Pin / Unpin** toggle (`FloatingPiPContent.tsx` <-> `/floating` popup) and **Multi-Window (2+)** support via `FloatingDock.tsx` + `Sidebar.tsx` (`ExternalLink`)
 - [x] Instant live bidirectional sync (`0ms` Zustand + `BroadcastChannel` `'note-updated'`/`'request-repin'`/`'close-popup'`) across main editor, PiP, popups, and `FloatingMiniPad.tsx`
-- [x] Mobile Canvas-to-Video PiP (`src/lib/canvasPiP.ts`) wired into `FloatingMiniPad.tsx` for read-only floating over other mobile apps
-- [x] PWA `public/icon.svg` and `public/manifest.json` (`window-controls-overlay`, `standalone`)
+- [x] Mobile Canvas-to-Video PiP (`src/lib/canvasPiP.ts`) wired directly into `FloatingDock.tsx` (1-tap mobile **Float**) and `FloatingMiniPad.tsx` (`openGlobalCanvasPiP` / `updateGlobalCanvasPiP`) for floating read-only notes over other mobile apps
+- [x] PWA `public/icon.svg` (minimal monochrome Copy/Layers emblem), `public/preview.png` README showcase capture, and `public/manifest.json` (`#09090b`, `window-controls-overlay`, `standalone`)
+- [x] Pure Black & White / Obsidian Monochrome CSS tokens (`globals.css`) across main app, editor, sidebar, modal, math blocks, and HTML exports
 - [x] Document PiP `<base>` origin injection & full `<link>`/`<style>` cloning (`copyStylesToWindow()`)
 - [ ] Optional companion Rust/Tauri WebView2 binary pointing at `https://floating-notes.vercel.app` for frameless no-link-bar capsule windows on desktop
 

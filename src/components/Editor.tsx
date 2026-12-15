@@ -139,7 +139,7 @@ function EditorToolbar({
         className="inline-flex items-center gap-1 px-2 py-1 rounded-md text-[11px] font-semibold cursor-pointer shrink-0 transition-colors"
         style={
           markdownMode
-            ? { background: 'var(--accent)', color: '#ffffff' }
+            ? { background: 'var(--text)', color: 'var(--bg)' }
             : { background: 'var(--bg-alt)', color: 'var(--text-muted)', border: '1px solid var(--border)' }
         }
         title="Toggle Raw Markdown Source / Rich View"
@@ -396,8 +396,8 @@ export default function Editor() {
           <button
             type="button"
             onClick={() => void createAndSyncNote()}
-            className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg text-xs font-semibold text-white cursor-pointer"
-            style={{ background: 'var(--accent)' }}
+            className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg text-xs font-semibold cursor-pointer"
+            style={{ background: 'var(--text)', color: 'var(--bg)' }}
           >
             <Plus size={14} />
             New Note

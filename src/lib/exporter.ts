@@ -159,7 +159,7 @@ export function wrapHtml(title: string, content: string): string {
     pre { background: #f1f5f9; padding: 14px; border-radius: 8px; overflow-x: auto; margin: 14px 0; }
     code { background: #f1f5f9; padding: 2px 6px; border-radius: 4px; font-size: 0.9em; }
     pre code { background: none; padding: 0; }
-    blockquote { border-left: 3px solid #2563eb; padding-left: 14px; color: #475569; margin: 14px 0; }
+    blockquote { border-left: 3px solid #18181b; padding-left: 14px; color: #52525b; margin: 14px 0; }
     ul, ol { padding-left: 24px; margin-bottom: 14px; }
     li { margin-bottom: 4px; }
     hr { border: none; border-top: 1px solid #e2e8f0; margin: 20px 0; }

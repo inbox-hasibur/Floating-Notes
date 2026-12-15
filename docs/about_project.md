@@ -104,6 +104,7 @@ Floating-Notes/
 ├── public/
 │   ├── icon.svg
 │   ├── manifest.json
+│   ├── preview.png
 │   └── *.svg
 └── src/
     ├── app/

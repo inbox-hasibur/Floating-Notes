@@ -2,14 +2,31 @@
  * Canvas-to-Video Picture-in-Picture Engine (Mobile Cross-App Floating)
  *
  * Mobile browsers (Android Chrome / iOS Safari) do not support Document PiP,
- * but they DO allow <video> Picture-in-Picture over other apps.
- * This utility renders the active note onto an offscreen canvas stream and
- * enters native OS video PiP so the note can float outside the browser.
+ * but they allow <video> Picture-in-Picture over other apps.
+ * Renders the active note onto an offscreen canvas stream and enters OS video PiP.
  */
 
 export interface CanvasPiPSession {
   update: (title: string, plainText: string, accentHex?: string | null, isDark?: boolean) => void;
   close: () => Promise<void>;
+}
+
+let activeGlobalSession: CanvasPiPSession | null = null;
+const pipListeners = new Set<(active: boolean) => void>();
+
+function notifyPiPListeners(active: boolean) {
+  pipListeners.forEach((fn) => fn(active));
+}
+
+export function isGlobalCanvasPiPActive(): boolean {
+  return Boolean(activeGlobalSession);
+}
+
+export function subscribeGlobalCanvasPiP(cb: (active: boolean) => void): () => void {
+  pipListeners.add(cb);
+  return () => {
+    pipListeners.delete(cb);
+  };
 }
 
 export function isVideoPiPSupported(): boolean {
@@ -64,17 +81,17 @@ function drawNoteFrame(
 
   const w = canvas.width;
   const h = canvas.height;
-  const bg = isDark ? '#181d26' : '#ffffff';
-  const fg = isDark ? '#e6eaf0' : '#0f172a';
-  const muted = isDark ? '#8b95a7' : '#64748b';
-  const accent = accentHex || '#3b82f6';
+  const bg = isDark ? '#09090b' : '#ffffff';
+  const fg = isDark ? '#fafafa' : '#09090b';
+  const muted = isDark ? '#a1a1aa' : '#71717a';
+  const accent = accentHex || (isDark ? '#fafafa' : '#09090b');
 
   ctx.fillStyle = bg;
   ctx.fillRect(0, 0, w, h);
 
   // Subtle top accent bar
   ctx.fillStyle = accent;
-  ctx.fillRect(0, 0, w, 6);
+  ctx.fillRect(0, 0, w, 5);
 
   // Title
   ctx.fillStyle = fg;
@@ -83,7 +100,7 @@ function drawNoteFrame(
   ctx.fillText(safeTitle, 28, 48, w - 56);
 
   // Divider
-  ctx.fillStyle = isDark ? '#232a36' : '#e2e8f0';
+  ctx.fillStyle = isDark ? '#242429' : '#e4e4e7';
   ctx.fillRect(28, 64, w - 56, 1.5);
 
   // Wrapped body lines
@@ -102,10 +119,10 @@ function drawNoteFrame(
     y += lineHeight;
   }
 
-  // Subtle corner brand watermark
+  // Subtle bottom hint
   ctx.fillStyle = muted;
   ctx.font = '14px -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif';
-  ctx.fillText('FloatNote (Read-only PiP)', 28, h - 16);
+  ctx.fillText('FloatNote · Keep Chrome open in background to float', 28, h - 16);
 }
 
 /**
@@ -120,12 +137,21 @@ export async function startCanvasPiPSession(
 ): Promise<CanvasPiPSession | null> {
   if (!isVideoPiPSupported()) return null;
 
+  let latestState = {
+    title: initialTitle,
+    plainText: initialPlainText,
+    accentHex,
+    isDark,
+  };
+
   const canvas = document.createElement('canvas');
   canvas.width = 640;
   canvas.height = 360;
   drawNoteFrame(canvas, initialTitle, initialPlainText, accentHex, isDark);
 
-  const stream = canvas.captureStream(2);
+  const stream = canvas.captureStream(4);
+  const track = stream.getVideoTracks()[0] as MediaStreamTrack & { requestFrame?: () => void };
+
   const video = document.createElement('video') as HTMLVideoElement & {
     webkitSetPresentationMode?: (mode: string) => void;
     webkitPresentationMode?: string;
@@ -141,7 +167,16 @@ export async function startCanvasPiPSession(
   video.style.pointerEvents = 'none';
   document.body.appendChild(video);
 
+  // Redraw initial frame after attaching srcObject + maintain gentle heartbeat so Android Chrome keeps frames active
+  drawNoteFrame(canvas, latestState.title, latestState.plainText, latestState.accentHex, latestState.isDark);
+  track?.requestFrame?.();
+  const heartbeat = setInterval(() => {
+    drawNoteFrame(canvas, latestState.title, latestState.plainText, latestState.accentHex, latestState.isDark);
+    track?.requestFrame?.();
+  }, 1000);
+
   const cleanup = () => {
+    clearInterval(heartbeat);
     stream.getTracks().forEach((t) => t.stop());
     if (video.parentNode) video.parentNode.removeChild(video);
   };
@@ -168,7 +203,9 @@ export async function startCanvasPiPSession(
 
   return {
     update: (title, plainText, nextAccent = null, nextDark = true) => {
+      latestState = { title, plainText, accentHex: nextAccent, isDark: nextDark };
       drawNoteFrame(canvas, title, plainText, nextAccent, nextDark);
+      track?.requestFrame?.();
     },
     close: async () => {
       try {
@@ -184,4 +221,41 @@ export async function startCanvasPiPSession(
       cleanup();
     },
   };
+}
+
+export async function openGlobalCanvasPiP(
+  title: string,
+  plainText: string,
+  accentHex: string | null,
+  isDark: boolean
+): Promise<boolean> {
+  if (activeGlobalSession) {
+    activeGlobalSession.update(title, plainText, accentHex, isDark);
+    return true;
+  }
+  const session = await startCanvasPiPSession(title, plainText, accentHex, isDark, () => {
+    activeGlobalSession = null;
+    notifyPiPListeners(false);
+  });
+  if (!session) return false;
+  activeGlobalSession = session;
+  notifyPiPListeners(true);
+  return true;
+}
+
+export function updateGlobalCanvasPiP(
+  title: string,
+  plainText: string,
+  accentHex: string | null,
+  isDark: boolean
+): void {
+  activeGlobalSession?.update(title, plainText, accentHex, isDark);
+}
+
+export async function closeGlobalCanvasPiP(): Promise<void> {
+  if (!activeGlobalSession) return;
+  const session = activeGlobalSession;
+  activeGlobalSession = null;
+  notifyPiPListeners(false);
+  await session.close();
 }

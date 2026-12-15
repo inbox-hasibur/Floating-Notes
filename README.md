@@ -25,6 +25,12 @@
       <img src="https://img.shields.io/badge/Launch%20FloatNote-floating--notes.vercel.app-18181B?style=for-the-badge&logo=vercel&logoColor=white" alt="Launch FloatNote Web App" />
     </a>
   </p>
+
+  <br />
+
+  <a href="https://floating-notes.vercel.app">
+    <img src="public/preview.png" alt="Floating Notes Web App Interface Preview" width="900" style="border-radius: 12px; box-shadow: 0 12px 40px rgba(0,0,0,0.35);" />
+  </a>
 </div>
 
 ---

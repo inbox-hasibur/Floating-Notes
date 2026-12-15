@@ -29,7 +29,7 @@ import {
   Laptop,
   RefreshCw,
   X,
-  PictureInPicture2,
+  Copy,
   FileUp,
   ExternalLink,
   Folder,
@@ -697,7 +697,7 @@ export default function Sidebar() {
               className="w-7 h-7 rounded-lg flex items-center justify-center shrink-0"
               style={{ background: 'var(--text)', color: 'var(--bg)' }}
             >
-              <PictureInPicture2 size={15} />
+              <Copy size={14} strokeWidth={2.2} />
             </span>
             <div>
               <h1 className="font-bold text-sm tracking-tight leading-none" style={{ color: 'var(--text)' }}>
