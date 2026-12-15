@@ -52,11 +52,11 @@ Floating-Notes/
     ├── components/
     │   ├── AuthProvider.tsx                   # Client NextAuth <SessionProvider refetchInterval={300}> wrapper
     │   ├── Editor.tsx                         # Main writing canvas: Rich / Raw MD toggle, Image/LaTeX/Export, live PiP sync, welcome screen
-    │   ├── FloatingDock.tsx                   # Unified Float/Dock button (Layers icon): Document PiP -> Popup fallback -> Mobile Mini-Pad
+    │   ├── FloatingDock.tsx                   # Unified Float/Dock (Layers), Pin-on-top promotion & multi-window popup coordinator
     │   ├── FloatingMiniPad.tsx                # Mobile / popup-blocked interactive card + Canvas-to-Video PiP ("Pin Over Apps") trigger
-    │   ├── FloatingPiPContent.tsx             # Single-layer Document PiP portal (no mid header bar; inline title, hover pills, 0ms sync)
+    │   ├── FloatingPiPContent.tsx             # Single-layer Document PiP portal (inline title, hover Pin/T/Copy pills, 0ms sync)
     │   ├── FloatingToolbar.tsx                # Shared compact formatting toolbar across PiP, /floating popup, and FloatingMiniPad
-    │   ├── Sidebar.tsx                        # Responsive drawer/rail: Access switcher, New Note, .md import, live search, pin/rename/delete
+    │   ├── Sidebar.tsx                        # Responsive drawer/rail: Access switcher, New Note, .md import, search, multi-window launch, pin/rename/delete
     │   ├── ThemeProvider.tsx                  # Client next-themes provider (attribute="class", defaultTheme="dark", enableSystem=false)
     │   ├── WorkspaceCoordinator.tsx           # Hydrates Account, Keyword, or background IP guest notes on mount / session changes
     │   └── WorkspaceModal.tsx                 # 3-tab Access modal: Keyword (No Password + privacy advisory), Email Login/Register, Google OAuth
@@ -217,9 +217,9 @@ flowchart TD
 | `src/app/page.tsx` | `WorkspaceCoordinator`, `Sidebar`, `Editor`, `WorkspaceModal`, `FloatingMiniPad` | None (Server Component) | `/` route |
 | `src/components/WorkspaceCoordinator.tsx` | `useNoteStore`, `workspaceActions` | `next-auth/react` (`useSession`), `sessionStorage` | `src/app/page.tsx` |
 | `src/components/WorkspaceModal.tsx` | `useNoteStore`, `keyword`, `workspaceActions` | `next-auth/react`, `fetch('/api/register')` | `src/app/page.tsx` |
-| `src/components/Sidebar.tsx` | `useNoteStore`, `exporter`, `markdownHelper`, `noteColors`, `workspaceActions` | `next-auth/react`, `next-themes`, `File.text()` | `src/app/page.tsx` |
+| `src/components/Sidebar.tsx` | `useNoteStore`, `exporter`, `floating`, `markdownHelper`, `noteColors`, `workspaceActions` | `next-auth/react`, `next-themes`, `File.text()` | `src/app/page.tsx` |
 | `src/components/Editor.tsx` | `useNoteStore`, `noteColors`, `exporter`, `imageHelper`, `markdownHelper`, `editorExtensions`, `floating`, `workspaceActions`, `FloatingDock` | `@tiptap/react`, `navigator.clipboard`, `document.hasFocus()` | `src/app/page.tsx` |
-| `src/components/FloatingDock.tsx` | `useNoteStore`, `floating`, `FloatingPiPContent` | `react-dom` (`createPortal`), `useSyncExternalStore` | `src/components/Editor.tsx` |
+| `src/components/FloatingDock.tsx` | `useNoteStore`, `floating`, `FloatingPiPContent` | `react-dom` (`createPortal`), `useSyncExternalStore`, `BroadcastChannel` | `src/components/Editor.tsx` |
 | `src/components/FloatingPiPContent.tsx` | `useNoteStore`, `editorExtensions`, `exporter`, `imageHelper`, `noteColors`, `workspaceActions`, `FloatingToolbar` | `@tiptap/react`, `pipWindow.document.hasFocus()` | `FloatingDock.tsx` |
 | `src/components/FloatingMiniPad.tsx` | `useNoteStore`, `editorExtensions`, `exporter`, `imageHelper`, `noteColors`, `canvasPiP`, `workspaceActions`, `FloatingToolbar` | `@tiptap/react`, `PointerEvent` drag/resize, `next-themes` | `src/app/page.tsx` |
 | `src/components/FloatingToolbar.tsx` | None | `@tiptap/react`, `lucide-react` | `FloatingPiPContent`, `floating/page`, `FloatingMiniPad` |
@@ -273,11 +273,12 @@ flowchart TD
 - **`editorExtensions.ts`:** `createNoteExtensions()`, `handleRichPaste()`, `handleRichDrop()`.
 - **`exporter.ts`:** `htmlToMarkdown()`, `htmlToPlainText()`, `wrapHtml()`, preserving images and LaTeX syntax cleanly.
 
-### 5.4 Single-Layer Floating Surfaces & Mobile Canvas PiP (`floating.ts`, `canvasPiP.ts`, `FloatingDock.tsx`, `FloatingPiPContent.tsx`, `FloatingMiniPad.tsx`, `floating/page.tsx`)
-- **`FloatingDock.tsx`:** Single **`Float`** (`Layers` icon) / **`Dock`** button. Desktop Chromium opens Document PiP (`350x270`, `disallowReturnToOpener: true`, cloning `<link>`/`<style>` nodes and `body.className` via `copyStylesToWindow()`); non-PiP desktop browsers open `/floating`; mobile viewports toggle `FloatingMiniPad`.
-- **No Redundant Mid Header Layer:** `FloatingPiPContent.tsx` and `/floating/page.tsx` omit any secondary `34px` header strip (`⋮⋮`, border line, duplicate `X`). The editable title (`● Title`) and hover-only action pills (`< >`, `T`, `Copy`) sit inside the top of the note canvas directly below the browser's single top origin strip, with `FloatingToolbar` collapsed by default until `T` is toggled.
+### 5.4 Single-Layer Floating Surfaces, Pin/Unpin, Multi-Window & Mobile Canvas PiP (`floating.ts`, `canvasPiP.ts`, `FloatingDock.tsx`, `FloatingPiPContent.tsx`, `FloatingMiniPad.tsx`, `floating/page.tsx`)
+- **`FloatingDock.tsx`:** Single **`Float`** (`Layers` icon) / **`Dock`** (or **`Dock (N)`** when multiple windows are active) primary control. Default Float on desktop Chromium opens Document PiP (`350x270`, `disallowReturnToOpener: true`, cloning `<link>`/`<style>` nodes and `body.className` via `copyStylesToWindow()`). Tracks multi-window `/floating` popups via `openPopupsRef` + `openPopupIds`, offers an **Open another floating window** (`ExternalLink`) button while floating, and surfaces a 1-click **"Pin on top"** pill whenever a popup broadcasts `'request-repin'`.
+- **Pin / Unpin Handoff (`PiP` <-> `/floating`):** `FloatingPiPContent.tsx` renders an inline `Pin` pill beside `T` and `Copy`; clicking **Unpin** captures PiP bounds (`innerWidth`, `innerHeight`, `screenX`, `screenY`), opens `/floating?noteId=...` as an unpinned OS popup window (no focus-stealing interval), and closes PiP. Inside `/floating/page.tsx`, clicking `Pin` emits `'request-repin'` over `BroadcastChannel`, triggering **"Pin on top"** promotion in `FloatingDock.tsx` which also broadcasts `'close-popup'` once promoted.
+- **2+ Floating Windows & Zero-Loop Sync:** Desktop users can keep Document PiP open alongside multiple `/floating?noteId=...` windows (launched via `FloatingDock` or `Sidebar.tsx` card hover `ExternalLink` button). `workspaceActions.ts` (`updateAndSyncNote`) and `/floating/page.tsx` broadcast `'note-updated'` over `'floatnote-sync'`, while `Editor.tsx` (`applyIncoming`) updates any `noteId` in `useNoteStore` immediately and scopes DOM editor replacement via `document.hasFocus()` + `{ emitUpdate: false }`.
+- **No Redundant Mid Header Layer:** `FloatingPiPContent.tsx` and `/floating/page.tsx` omit any secondary `34px` header strip (`⋮⋮`, border line, duplicate `X`). The editable title (`● Title`) and hover-only action pills (`< >`, `Pin`, `T`, `Copy`) sit inside the top of the note canvas directly below the browser's single top origin strip, with `FloatingToolbar` collapsed by default until `T` is toggled.
 - **`FloatingMiniPad.tsx` + `src/lib/canvasPiP.ts`:** Interactive draggable/resizable overlay for mobile/fallback viewports, featuring a `PictureInPicture2` button that calls `startCanvasPiPSession()` to draw the live note onto an offscreen `640x360` `<canvas>` streamed into OS `<video>` Picture-in-Picture (floating read-only over other mobile apps).
-- **Zero-Loop Real-Time Sync:** `Editor.tsx` scopes focus checks via `document.hasFocus() && mainEditorWrapRef.current?.contains(document.activeElement)`; `FloatingPiPContent.tsx` checks `pipWindow.document.hasFocus()`; `FloatingMiniPad.tsx` checks `padWrapperRef.current?.contains(document.activeElement)` — all using `{ emitUpdate: false }`.
 
 ### 5.5 Auth & Keyword APIs (`auth.ts`, `/api/keyword/*`, `/api/notes`, `/api/register`)
 - **`src/lib/auth.ts`:** `resolveAuthSecret()` returns `NEXTAUTH_SECRET` / `AUTH_SECRET` or an ephemeral CSPRNG secret when unset locally so `/api/auth/*` and `/api/notes` return clean `200`/`401` instead of `500`.
@@ -303,7 +304,7 @@ Click "Float" in Editor (FloatingDock.tsx)
 ## 7. Known Edge Cases & Quick Extension Guide
 
 ### 7.1 Browser Platform Limits (Documented Architectural Facts)
-- **Chromium Origin Strip on Document PiP:** Chrome and Edge enforce an OS-level origin strip (`https://floating-notes.vercel.app`) on external `documentPictureInPicture` windows for anti-phishing protection; web code cannot shrink or remove that browser chrome, so keeping only 1 canvas layer below it prevents double/triple stacked bars.
+- **Chromium Origin Strip on Document PiP (and Wasm Reality):** Chrome and Edge enforce an OS-level origin strip (`https://floating-notes.vercel.app`) on external `documentPictureInPicture` windows and popups for anti-phishing protection; browser JavaScript or WebAssembly (even compiled from Rust, C++, or C) executes inside the browser sandbox and cannot hide, shrink, or restyle that browser frame. Only an optional external native OS shell (e.g., a lightweight **Rust/Tauri WebView2** or **C++ WebView2** companion wrapper rendering `https://floating-notes.vercel.app`) can turn off OS window decorations (`decorations: false`) completely.
 - **Mobile Video PiP Read-Only Constraint:** Mobile OS `<video>` PiP (`canvasPiP.ts`) floats notes outside the browser over any app, but OS video PiP windows do not accept keyboard text input—tapping back returns to the editable `FloatingMiniPad` or main canvas.
 - **PWA Desktop App Mode:** Installing via Chrome/Edge ("Install page as app") launches the main app using `window-controls-overlay` / `standalone` without the main browser address bar.
 

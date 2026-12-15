@@ -31,11 +31,13 @@
 - [ ] Optional per-note password lock inside private accounts
 
 **Single-Layer Floating Engine, Mobile Video PiP & PWA**
-- [x] Eliminated redundant mid header bar in `FloatingPiPContent.tsx` and `/floating/page.tsx` (inline canvas title + hover-only `< >` / `T` / `Copy` pills)
-- [x] Instant live bidirectional sync between `Editor.tsx`, `FloatingPiPContent.tsx`, `FloatingMiniPad.tsx`, and `/floating/page.tsx`
+- [x] Eliminated redundant mid header bar in `FloatingPiPContent.tsx` and `/floating/page.tsx` (inline canvas title + hover-only `< >` / `Pin` / `T` / `Copy` pills)
+- [x] Floating window **Pin / Unpin** toggle (`FloatingPiPContent.tsx` <-> `/floating` popup) and **Multi-Window (2+)** support via `FloatingDock.tsx` + `Sidebar.tsx` (`ExternalLink`)
+- [x] Instant live bidirectional sync (`0ms` Zustand + `BroadcastChannel` `'note-updated'`/`'request-repin'`/`'close-popup'`) across main editor, PiP, popups, and `FloatingMiniPad.tsx`
 - [x] Mobile Canvas-to-Video PiP (`src/lib/canvasPiP.ts`) wired into `FloatingMiniPad.tsx` for read-only floating over other mobile apps
 - [x] PWA `public/icon.svg` and `public/manifest.json` (`window-controls-overlay`, `standalone`)
 - [x] Document PiP `<base>` origin injection & full `<link>`/`<style>` cloning (`copyStylesToWindow()`)
+- [ ] Optional companion Rust/Tauri WebView2 binary pointing at `https://floating-notes.vercel.app` for frameless no-link-bar capsule windows on desktop
 
 **Advanced Editor (Image Paste, Markdown `.md`, LaTeX)**
 - [x] Image paste (`Ctrl+V`), drag/drop, file upload, and client canvas compression (`imageHelper.ts` + `@tiptap/extension-image`)
@@ -69,6 +71,7 @@
 ### Sprint 10 - Slim Floating Sync, Seamless IP Guest Notes, Image Paste, Markdown & LaTeX `[x]`
 - [x] Built `/api/temp/notes` and `src/lib/temp-server.ts` integrated silently into default guest mode, plus `imageHelper.ts`, `markdownHelper.ts`, `mathExtension.tsx`, and live 0ms sync.
 
-### Sprint 11 - Single-Layer Floating Canvas, Mobile Canvas PiP & PWA Polish `[x]`
+### Sprint 11 - Single-Layer Floating Canvas, Pin/Unpin, Multi-Window & Mobile Video PiP `[x]`
 - [x] Removed redundant mid header bar from `FloatingPiPContent.tsx` and `/floating/page.tsx` so only the browser's thin origin bar + clean inline canvas appear (with hover-only controls and collapsible `T` toolbar).
+- [x] Added `Pin` / `Unpin` toggle beside `T` and `Copy` (`FloatingPiPContent` -> `/floating` popup when unpinned, plus 1-click **"Pin on top"** promotion back to PiP), and added **Multi-Window (2+ floating notes)** launch & `BroadcastChannel` 0ms live sync across `FloatingDock.tsx`, `Sidebar.tsx`, `Editor.tsx`, `workspaceActions.ts`, and `/floating/page.tsx`.
 - [x] Added `src/lib/canvasPiP.ts` for mobile cross-app `<video>` Picture-in-Picture (`FloatingMiniPad.tsx`), `public/icon.svg`, `window-controls-overlay` in `public/manifest.json`, and aligned `sitemap.ts` / `layout.tsx` metadata URLs.

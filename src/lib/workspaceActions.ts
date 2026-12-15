@@ -1,4 +1,5 @@
 import { isSyncedCloudId, Note, useNoteStore } from '@/store/useNoteStore';
+import { broadcastSyncEvent } from './floating';
 import {
   clearKeywordSession,
   CloudMode,
@@ -65,6 +66,14 @@ export async function createAndSyncNote(initial?: Partial<Note>): Promise<Note> 
 export function updateAndSyncNote(id: string, updates: Partial<Note>, immediate = false): void {
   const store = useNoteStore.getState();
   store.updateNote(id, updates);
+
+  broadcastSyncEvent({
+    type: 'note-updated',
+    noteId: id,
+    ...(typeof updates.content === 'string' ? { content: updates.content } : {}),
+    ...(typeof updates.title === 'string' ? { title: updates.title } : {}),
+    updatedAt: Date.now(),
+  });
 
   const existingTimer = syncTimers.get(id);
   if (existingTimer) clearTimeout(existingTimer);

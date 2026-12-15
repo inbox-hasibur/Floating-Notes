@@ -18,15 +18,21 @@ import {
   ChevronRight,
   Copy,
   Check,
+  Pin,
   Type,
 } from 'lucide-react';
 
 interface FloatingPiPContentProps {
   onDock: () => void;
+  onUnpin: () => void;
   pipWindow: Window;
 }
 
-export default function FloatingPiPContent({ onDock, pipWindow }: FloatingPiPContentProps) {
+export default function FloatingPiPContent({
+  onDock,
+  onUnpin,
+  pipWindow,
+}: FloatingPiPContentProps) {
   const { notes, activeNoteId, setActiveNoteId } = useNoteStore();
   const activeIndex = notes.findIndex((n) => n.id === activeNoteId);
   const activeNote = activeIndex >= 0 ? notes[activeIndex] : undefined;
@@ -71,7 +77,7 @@ export default function FloatingPiPContent({ onDock, pipWindow }: FloatingPiPCon
     editorRef.current = editor;
   }, [editor]);
 
-  // Live bidirectional sync with main workspace
+  // Live bidirectional sync with main workspace and other floating windows
   useEffect(() => {
     if (!editor || !activeNote) return;
     const isFocusedHere =
@@ -143,7 +149,6 @@ export default function FloatingPiPContent({ onDock, pipWindow }: FloatingPiPCon
         className="hidden"
       />
 
-      {/* Optional collapsible formatting toolbar (hidden by default for single-bar clean look) */}
       {showToolbar && (
         <FloatingToolbar
           editor={editor}
@@ -154,7 +159,6 @@ export default function FloatingPiPContent({ onDock, pipWindow }: FloatingPiPCon
         />
       )}
 
-      {/* Seamless single-layer canvas: title & subtle hover controls live cleanly inside the note paper */}
       <div className="flex-1 overflow-y-auto px-3.5 pt-2.5 pb-3">
         <div className="flex items-center justify-between gap-2 mb-1.5">
           <div className="flex items-center gap-2 min-w-0 flex-1">
@@ -175,7 +179,7 @@ export default function FloatingPiPContent({ onDock, pipWindow }: FloatingPiPCon
 
           <div
             className={`flex items-center gap-0.5 shrink-0 transition-opacity duration-150 ${
-              showToolbar || copied ? 'opacity-100' : 'opacity-40 group-hover:opacity-100'
+              showToolbar || copied ? 'opacity-100' : 'opacity-65 group-hover:opacity-100'
             }`}
           >
             {notes.length > 1 && (
@@ -200,6 +204,20 @@ export default function FloatingPiPContent({ onDock, pipWindow }: FloatingPiPCon
                 </button>
               </>
             )}
+
+            <button
+              type="button"
+              onClick={onUnpin}
+              className="p-1 rounded cursor-pointer transition-colors"
+              style={{
+                background: 'var(--accent-soft)',
+                color: 'var(--accent)',
+              }}
+              title="Pinned on top (click to unpin into a normal floating window)"
+              aria-label="Unpin always on top"
+            >
+              <Pin size={12} />
+            </button>
 
             <button
               type="button"

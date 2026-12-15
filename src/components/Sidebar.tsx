@@ -4,6 +4,7 @@ import { useState, useRef, useEffect, useMemo, useSyncExternalStore } from 'reac
 import { useNoteStore } from '@/store/useNoteStore';
 import { useSession } from 'next-auth/react';
 import { useTheme } from 'next-themes';
+import { openPopupWindow } from '@/lib/floating';
 import { htmlToPlainText } from '@/lib/exporter';
 import { markdownToHtml } from '@/lib/markdownHelper';
 import { getNoteAccentHex } from '@/lib/noteColors';
@@ -28,6 +29,7 @@ import {
   X,
   PictureInPicture2,
   FileUp,
+  ExternalLink,
 } from 'lucide-react';
 
 function formatRelativeTime(ts: number): string {
@@ -412,6 +414,22 @@ export default function Sidebar() {
                     </div>
 
                     <div className="flex items-center gap-0.5 shrink-0 opacity-100 md:opacity-0 md:group-hover:opacity-100 transition-opacity">
+                      <button
+                        type="button"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          openPopupWindow(note.id, note.title || 'Note', {
+                            width: 350,
+                            height: 270,
+                          });
+                        }}
+                        className="hidden sm:inline-flex p-1 rounded hover:opacity-80 cursor-pointer"
+                        style={{ color: 'var(--text-muted)' }}
+                        title="Open in separate floating window"
+                        aria-label="Open floating window"
+                      >
+                        <ExternalLink size={11} />
+                      </button>
                       <button
                         type="button"
                         onClick={(e) => {

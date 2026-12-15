@@ -20,7 +20,13 @@ export interface DocumentPiPResult {
 }
 
 export interface SyncBroadcastMessage {
-  type: 'note-updated' | 'note-switched' | 'popup-closed';
+  type:
+    | 'note-updated'
+    | 'note-switched'
+    | 'popup-opened'
+    | 'popup-closed'
+    | 'request-repin'
+    | 'close-popup';
   noteId: string;
   title?: string;
   content?: string;

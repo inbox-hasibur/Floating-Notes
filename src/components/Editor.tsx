@@ -241,7 +241,7 @@ export default function Editor() {
   // Listen to BroadcastChannel & localStorage updates from /floating popup fallback
   useEffect(() => {
     const applyIncoming = (noteId: string, content?: string, title?: string) => {
-      if (!noteId || noteId !== activeNoteIdRef.current) return;
+      if (!noteId) return;
       const store = useNoteStore.getState();
       const patch: Partial<{ content: string; title: string }> = {};
       if (typeof content === 'string') patch.content = content;
@@ -249,6 +249,7 @@ export default function Editor() {
       if (Object.keys(patch).length > 0) {
         store.updateNote(noteId, patch);
       }
+      if (noteId !== activeNoteIdRef.current) return;
       const isActivelyFocusedHere =
         document.hasFocus() && Boolean(mainEditorWrapRef.current?.contains(document.activeElement));
       if (!isActivelyFocusedHere && editor && typeof content === 'string' && editor.getHTML() !== content) {

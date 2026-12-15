@@ -43,7 +43,6 @@ function readStoredWorkspace(): StoredWorkspace | null {
 export default function FloatingPage() {
   const noteIdRef = useRef<string | null>(null);
   const debounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const pinRef = useRef<ReturnType<typeof setInterval> | null>(null);
   const editorRef = useRef<TipTapEditor | null>(null);
   const imageInputRef = useRef<HTMLInputElement>(null);
 
@@ -56,7 +55,7 @@ export default function FloatingPage() {
 
   const [noteTitle, setNoteTitle] = useState(() => initialNote?.title || 'Note');
   const [noteColor, setNoteColor] = useState(() => initialNote?.color || 'default');
-  const [isPinned, setIsPinned] = useState(true);
+  const [pinHint, setPinHint] = useState(false);
   const [showToolbar, setShowToolbar] = useState(false);
   const [copied, setCopied] = useState(false);
 
@@ -149,25 +148,21 @@ export default function FloatingPage() {
     }
   }, [editor]);
 
+  // Notify main workspace when this standalone unpinned popup opens or closes
   useEffect(() => {
-    if (!isPinned) {
-      if (pinRef.current) clearInterval(pinRef.current);
-      pinRef.current = null;
-      return;
-    }
+    const id = new URLSearchParams(window.location.search).get('noteId');
+    if (!id) return;
+    broadcastSyncEvent({ type: 'popup-opened', noteId: id });
 
-    pinRef.current = setInterval(() => {
-      try {
-        if (!window.closed && document.visibilityState === 'visible') {
-          window.focus();
-        }
-      } catch {}
-    }, 600);
-
-    return () => {
-      if (pinRef.current) clearInterval(pinRef.current);
+    const notifyClose = () => {
+      broadcastSyncEvent({ type: 'popup-closed', noteId: id });
     };
-  }, [isPinned]);
+    window.addEventListener('beforeunload', notifyClose);
+    return () => {
+      window.removeEventListener('beforeunload', notifyClose);
+      notifyClose();
+    };
+  }, []);
 
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
@@ -183,6 +178,10 @@ export default function FloatingPage() {
     window.addEventListener('storage', onStorage);
 
     const unsubscribe = subscribeSyncEvents((msg) => {
+      if (msg.type === 'close-popup' && (!msg.noteId || msg.noteId === noteIdRef.current)) {
+        window.close();
+        return;
+      }
       if (msg.type === 'note-updated' && msg.noteId === noteIdRef.current) {
         if (typeof msg.title === 'string') setNoteTitle(msg.title);
         const isFocusedHere =
@@ -219,6 +218,17 @@ export default function FloatingPage() {
       await navigator.clipboard.writeText(`# ${noteTitle}\n\n${md}`);
       setCopied(true);
       setTimeout(() => setCopied(false), 1500);
+    } catch {}
+  };
+
+  const handleRequestRepin = () => {
+    const id = noteIdRef.current;
+    if (!id) return;
+    broadcastSyncEvent({ type: 'request-repin', noteId: id });
+    setPinHint(true);
+    setTimeout(() => setPinHint(false), 3500);
+    try {
+      window.opener?.focus();
     } catch {}
   };
 
@@ -267,18 +277,18 @@ export default function FloatingPage() {
 
           <div
             className={`flex items-center gap-0.5 shrink-0 transition-opacity duration-150 ${
-              showToolbar || copied ? 'opacity-100' : 'opacity-40 group-hover:opacity-100'
+              showToolbar || copied || pinHint ? 'opacity-100' : 'opacity-40 group-hover:opacity-100'
             }`}
           >
             <button
               type="button"
-              onClick={() => setIsPinned((p) => !p)}
+              onClick={handleRequestRepin}
               className="p-1 rounded cursor-pointer"
               style={{
-                background: isPinned ? 'var(--accent-soft)' : 'transparent',
-                color: isPinned ? 'var(--accent)' : 'var(--text-muted)',
+                background: pinHint ? 'var(--accent-soft)' : 'transparent',
+                color: pinHint ? 'var(--accent)' : 'var(--text-muted)',
               }}
-              title={isPinned ? 'Unpin focus mode' : 'Pin window focus'}
+              title="Unpinned window (click to request Always-on-Top in main workspace)"
             >
               <Pin size={12} />
             </button>
@@ -305,6 +315,18 @@ export default function FloatingPage() {
             </button>
           </div>
         </div>
+
+        {pinHint && (
+          <div
+            className="mb-1.5 px-2 py-1 rounded text-[11px] font-medium"
+            style={{
+              background: 'var(--accent-soft)',
+              color: 'var(--accent)',
+            }}
+          >
+            Click &ldquo;Pin on top&rdquo; in the main workspace bar to dock Always-on-Top.
+          </div>
+        )}
 
         <EditorContent editor={editor} />
       </div>

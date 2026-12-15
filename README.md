@@ -9,7 +9,8 @@ Floating Notes is a lightweight, responsive pure-web & PWA note-taking app inspi
 ## Key Features
 
 **Always-On-Top Floating Experience (Desktop & Mobile)**
-- **Single-Layer Document Picture-in-Picture (Desktop):** One click on **Float** opens an OS-level always-on-top window without redundant stacked titlebars—just the browser's thin origin strip and your clean note canvas with inline title, hover-only quick controls (`< >`, `T` toolbar toggle, Copy `.md`), and live keystroke sync with the main editor.
+- **Single-Layer Document Picture-in-Picture (Desktop):** One click on **Float** opens an OS-level always-on-top window without redundant stacked titlebars—just the browser's thin origin strip and your clean note canvas with inline title, hover-only quick controls (`< >`, **Pin/Unpin**, `T` toolbar toggle, Copy `.md`), and live keystroke sync with the main editor.
+- **Pin / Unpin & Multiple Floating Windows:** Default floating stays pinned Always-on-Top; click **Unpin** to convert cleanly into an unpinned `/floating` window, or open **2+ floating note windows** simultaneously from `FloatingDock` or any sidebar note card (`ExternalLink`) with instant cross-window sync.
 - **Mobile Interactive Pad & Cross-App Video PiP:** On mobile, **Float** opens a draggable, corner-resizable floating card (`FloatingMiniPad`) with a **Pin Over Apps** (`PictureInPicture2`) action that streams your note onto a live `<canvas>` into OS `<video>` Picture-in-Picture over other phone apps.
 - **Installable PWA (`window-controls-overlay`):** Install from Chrome/Edge ("Install page as app") or Android Chrome ("Add to Home Screen") for a clean standalone window.
 
