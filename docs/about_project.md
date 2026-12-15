@@ -102,10 +102,15 @@ Floating-Notes/
 │   ├── ChangeLog.md
 │   └── codebase_map.md
 ├── public/
+│   ├── apple-touch-icon.png
+│   ├── icon-192.png
+│   ├── icon-512.png
+│   ├── icon-maskable-512.png
 │   ├── icon.svg
 │   ├── llms.txt
 │   ├── manifest.json
 │   ├── preview.png
+│   ├── sw.js
 │   └── *.svg
 └── src/
     ├── app/
@@ -135,13 +140,13 @@ Floating-Notes/
     │   ├── FloatingPiPContent.tsx
     │   ├── FloatingToolbar.tsx
     │   ├── FontHeadingControls.tsx
+    │   ├── MobileFloatModal.tsx
     │   ├── Sidebar.tsx
     │   ├── ThemeProvider.tsx
     │   ├── WorkspaceCoordinator.tsx
     │   └── WorkspaceModal.tsx
     ├── lib/
     │   ├── auth.ts
-    │   ├── canvasPiP.ts
     │   ├── core.test.ts
     │   ├── db/
     │   │   ├── mongodb.ts
@@ -158,6 +163,7 @@ Floating-Notes/
     │   ├── migrate.ts
     │   ├── note-mapper.ts
     │   ├── noteColors.ts
+    │   ├── pwa.ts
     │   ├── site.ts
     │   ├── temp-server.ts
     │   └── workspaceActions.ts

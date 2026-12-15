@@ -177,8 +177,9 @@ export default function GuidePage() {
               <dd className="text-xs leading-relaxed" style={{ color: 'var(--text-muted)' }}>
                 On desktop Chrome and Edge, FloatNote uses the browser Document Picture-in-Picture
                 API to detach your note into a resizable, editable always-on-top window. On mobile
-                phones, FloatNote includes an interactive in-app Floating Mini-Pad and installs as a
-                PWA so you can open it in Android Pop-up View or Split Screen above any app.
+                phones, tap Float to install FloatNote as a standalone PWA (with zero URL bar) and
+                open the Clean Pop-up Canvas inside Android Pop-up View or Split Screen above any
+                app, or use the quick In-App Scratchpad inside the editor.
               </dd>
             </div>
             <div

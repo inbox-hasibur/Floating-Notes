@@ -13,6 +13,7 @@ import {
   subscribeSyncEvents,
 } from '@/lib/floating';
 import FloatingPiPContent from './FloatingPiPContent';
+import MobileFloatModal from './MobileFloatModal';
 import { ExternalLink, Layers, Minimize2, Pin } from 'lucide-react';
 
 export default function FloatingDock() {
@@ -33,6 +34,7 @@ export default function FloatingDock() {
     win: Window;
     container: HTMLElement;
   } | null>(null);
+  const [mobileModalOpen, setMobileModalOpen] = useState(false);
 
   const pipSupported = useSyncExternalStore(
     () => () => {},
@@ -215,7 +217,7 @@ export default function FloatingDock() {
     const title = activeNote?.title || 'Note';
 
     if (isMobileViewport()) {
-      setMobileFloatingOpen(!mobileFloatingOpen);
+      setMobileModalOpen(true);
       return;
     }
 
@@ -251,7 +253,6 @@ export default function FloatingDock() {
   }, [
     activeNoteId,
     notes,
-    mobileFloatingOpen,
     pipSession,
     pipSupported,
     registerPopup,
@@ -351,6 +352,13 @@ export default function FloatingDock() {
           />,
           pipSession.container
         )}
+
+      <MobileFloatModal
+        open={mobileModalOpen}
+        noteId={activeNoteId}
+        onClose={() => setMobileModalOpen(false)}
+        onOpenInAppPad={() => setMobileFloatingOpen(true)}
+      />
     </>
   );
 }

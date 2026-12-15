@@ -81,3 +81,8 @@
 ### Sprint 12 - Sidebar Grouping, Drag-Drop Sorting & Monochromatic Redesign `[x]`
 - [x] Replaced sidebar/editor per-note pinning with collapsible Edge-style **Note Groups** (named colored capsule pills, click-to-name/recolor popover, right-click "Add to new group", inline Editor `+ New group...`, delete-to-ungroup) and **Drag-and-Drop Reordering** both inside groups, across groups, and within Ungrouped (`group`, `sortOrder`, and `groupColors` persisted across `useNoteStore`, `workspaceActions`, and note APIs).
 - [x] Retained Always-on-Top **Pin / Unpin** toggle inside floating windows (`FloatingPiPContent.tsx`, `/floating/page.tsx`, `FloatingDock.tsx`) and unified the login/quick-access modal (`WorkspaceModal.tsx`) and all floating surfaces into a cohesive monochromatic theme with high-contrast segmented tabs.
+
+### Sprint 13 - Word Formatting, Image Resize/Delete & Full WebAPK PWA Pop-up Flow `[x]`
+- [x] Added Microsoft Word–style `Normal / H1–H6` heading dropdown and editable `px` Font Size combobox (`FontHeadingControls.tsx`, `@tiptap/extension-text-style`), plus custom `ResizableImage` (`25%`/`50%`/`100%`, pointer drag-resize `80..960px`, `×` remove).
+- [x] Removed read-only mobile Video PiP (`canvasPiP.ts`), added genuine WebAPK PNG icons (`192x192`, `512x512`, `maskable`, `apple-touch-icon`), service worker (`public/sw.js`), shared `usePwaStatus()` (`src/lib/pwa.ts`), `MobileFloatModal.tsx`, and clutter-free mobile Pop-up Canvas mode on `/floating?noteId=...&mobile=1` (`← Notes` back nav + cloud sync flush).
+- [ ] Optional future companion Android `.apk` wrapper (`SYSTEM_ALERT_WINDOW`) if 1-tap Chrome-free mobile overlay bubbles without Recents → Pop-up View are desired.

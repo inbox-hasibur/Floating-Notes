@@ -26,10 +26,15 @@ Floating-Notes/
 │   └── codebase_map.md                        # This file (auto-regenerated after code/schema/route changes)
 │
 ├── public/
+│   ├── apple-touch-icon.png                   # 180x180 iOS Safari Home Screen icon
+│   ├── icon-192.png                           # 192x192 Android WebAPK standard PWA icon
+│   ├── icon-512.png                           # 512x512 Android WebAPK splash PWA icon
+│   ├── icon-maskable-512.png                  # 512x512 Android adaptive maskable icon (safe zone)
 │   ├── icon.svg                               # Monochrome overlapping Copy/Layers PWA & favicon badge
 │   ├── llms.txt                               # GEO / AI search factual specification (llmstxt.org format)
-│   ├── manifest.json                          # PWA manifest (#09090b monochrome, window-controls-overlay, standalone)
+│   ├── manifest.json                          # Full WebAPK PWA manifest (PNG+SVG icons, window-controls-overlay, standalone)
 │   ├── preview.png                            # Live UI showcase screenshot (OpenGraph + README.md)
+│   ├── sw.js                                  # Lightweight PWA service worker for standalone WebAPK installability & shell offline resilience
 │   └── *.svg                                  # Static SVG assets
 │
 └── src/
@@ -63,6 +68,7 @@ Floating-Notes/
     │   ├── FloatingPiPContent.tsx             # Single-layer Document PiP portal (inline title, hover Pin/T/Copy pills, 0ms sync)
     │   ├── FloatingToolbar.tsx                # Shared compact monochrome formatting toolbar across PiP, /floating & MiniPad
     │   ├── FontHeadingControls.tsx            # Shared Word-style Normal/H1-H6 heading dropdown & editable px Font Size combobox
+    │   ├── MobileFloatModal.tsx               # Mobile PWA install prompt, Clean Pop-up Canvas (/floating) launcher & Android Pop-up View guide
     │   ├── Sidebar.tsx                        # Edge-style named/colored groups, drag-drop sorting, multi-window & PWA install bar
     │   ├── ThemeProvider.tsx                  # Client next-themes provider (attribute="class", defaultTheme="dark", enableSystem=false)
     │   ├── WorkspaceCoordinator.tsx           # Hydrates Account, Keyword, or background IP guest notes on mount / session changes
@@ -86,6 +92,7 @@ Floating-Notes/
     │   ├── migrate.ts                         # Client cloud REST wrappers for Account (/api/notes), Keyword (/api/keyword/*), & Guest Temp (/api/temp/notes)
     │   ├── note-mapper.ts                     # Shared server note serializer, ObjectId validator & partial patch builder
     │   ├── noteColors.ts                      # Shared 6-color note accent palette & hex lookup helper
+    │   ├── pwa.ts                             # Shared Service Worker registrar, beforeinstallprompt capture & usePwaStatus() hook
     │   ├── site.ts                            # Centralized SEO/GEO constants, domain switcher (NEXT_PUBLIC_SITE_URL) & IncodeBD credit
     │   ├── temp-server.ts                     # Client IP extraction, SHA-256 hashing, 6-min TTL constants & in-memory fallback store
     │   └── workspaceActions.ts                # Unified imperative store+cloud actions (0ms Zustand updates + debounced remote sync + guest merge)
@@ -223,9 +230,11 @@ flowchart TD
 | `src/app/page.tsx` | `WorkspaceCoordinator`, `Sidebar`, `Editor`, `WorkspaceModal`, `FloatingMiniPad` | None (Server Component) | `/` route |
 | `src/components/WorkspaceCoordinator.tsx` | `useNoteStore`, `workspaceActions` | `next-auth/react` (`useSession`), `sessionStorage` | `src/app/page.tsx` |
 | `src/components/WorkspaceModal.tsx` | `useNoteStore`, `keyword`, `workspaceActions` | `next-auth/react`, `fetch('/api/register')` | `src/app/page.tsx` |
-| `src/components/Sidebar.tsx` | `useNoteStore`, `exporter`, `floating`, `markdownHelper`, `noteColors`, `workspaceActions` | `next-auth/react`, `next-themes`, `File.text()` | `src/app/page.tsx` |
+| `src/components/Sidebar.tsx` | `useNoteStore`, `exporter`, `floating`, `markdownHelper`, `noteColors`, `pwa`, `workspaceActions` | `next-auth/react`, `next-themes`, `File.text()` | `src/app/page.tsx` |
 | `src/components/Editor.tsx` | `useNoteStore`, `noteColors`, `exporter`, `imageHelper`, `markdownHelper`, `editorExtensions`, `floating`, `workspaceActions`, `FloatingDock`, `FontHeadingControls` | `@tiptap/react`, `navigator.clipboard`, `document.hasFocus()` | `src/app/page.tsx` |
-| `src/components/FloatingDock.tsx` | `useNoteStore`, `floating`, `FloatingPiPContent` | `react-dom` (`createPortal`), `useSyncExternalStore`, `BroadcastChannel` | `src/components/Editor.tsx` |
+| `src/components/FloatingDock.tsx` | `useNoteStore`, `floating`, `FloatingPiPContent`, `MobileFloatModal` | `react-dom` (`createPortal`), `useSyncExternalStore`, `BroadcastChannel` | `src/components/Editor.tsx` |
+| `src/components/MobileFloatModal.tsx` | `pwa` | `next/navigation`, `usePwaStatus`, `promptPwaInstall` | `FloatingDock.tsx` |
+| `src/lib/pwa.ts` | None | `navigator.serviceWorker`, `beforeinstallprompt`, `matchMedia` | `Sidebar.tsx`, `MobileFloatModal.tsx` |
 | `src/components/FloatingPiPContent.tsx` | `useNoteStore`, `editorExtensions`, `exporter`, `imageHelper`, `noteColors`, `workspaceActions`, `FloatingToolbar` | `@tiptap/react`, `pipWindow.document.hasFocus()` | `FloatingDock.tsx` |
 | `src/components/FloatingMiniPad.tsx` | `useNoteStore`, `editorExtensions`, `exporter`, `imageHelper`, `noteColors`, `workspaceActions`, `FloatingToolbar` | `@tiptap/react`, `PointerEvent` drag/resize | `src/app/page.tsx` |
 | `src/components/FloatingToolbar.tsx` | `FontHeadingControls` | `@tiptap/react`, `lucide-react` | `FloatingPiPContent`, `floating/page`, `FloatingMiniPad` |
@@ -288,7 +297,7 @@ flowchart TD
 - **Pin / Unpin Handoff (`PiP` <-> `/floating`):** `FloatingPiPContent.tsx` renders an inline `Pin` pill beside `T` and `Copy`; clicking **Unpin** captures PiP bounds (`innerWidth`, `innerHeight`, `screenX`, `screenY`), opens `/floating?noteId=...` as an unpinned OS popup window (no focus-stealing interval), and closes PiP. Inside `/floating/page.tsx`, clicking `Pin` emits `'request-repin'` over `BroadcastChannel`, triggering **"Pin on top"** promotion in `FloatingDock.tsx` which also broadcasts `'close-popup'` once promoted.
 - **2+ Floating Windows & Zero-Loop Sync:** Desktop users can keep Document PiP open alongside multiple `/floating?noteId=...` windows (launched via `FloatingDock` or `Sidebar.tsx` card hover `ExternalLink` button). `workspaceActions.ts` (`updateAndSyncNote`) and `/floating/page.tsx` broadcast `'note-updated'` over `'floatnote-sync'`, while `Editor.tsx` (`applyIncoming`) updates any `noteId` in `useNoteStore` immediately and scopes DOM editor replacement via `document.hasFocus()` + `{ emitUpdate: false }`.
 - **No Redundant Mid Header Layer:** `FloatingPiPContent.tsx` and `/floating/page.tsx` omit any secondary `34px` header strip (`⋮⋮`, border line, duplicate `X`). The editable title (`● Title`) and hover-only action pills (`< >`, `Pin`, `T`, `Copy`) sit inside the top of the note canvas directly below the browser's single top origin strip, with `FloatingToolbar` collapsed by default until `T` is toggled.
-- **`FloatingMiniPad.tsx`:** Interactive draggable/resizable overlay for mobile/fallback viewports synced at `0ms` with the main workspace; paired with the `beforeinstallprompt` **Install App (PWA)** prompt in `Sidebar.tsx` for Android Split Screen & Pop-up View multitasking.
+- **Unified Mobile & Standalone Pop-up Flow (`MobileFloatModal.tsx`, `src/lib/pwa.ts`, `FloatingMiniPad.tsx`, `/floating/page.tsx`):** Tapping `Float` on mobile opens `MobileFloatModal` with `promptPwaInstall()`, platform-aware Home Screen install steps, `Open Clean Pop-up Canvas` (`/floating?noteId=...&mobile=1`, which adds `← Notes` back nav with synchronous cloud-save flush and immediate RAF storage hydration), and an optional in-app `FloatingMiniPad` scratchpad. `src/lib/pwa.ts` registers `public/sw.js` and captures `beforeinstallprompt` globally across `Sidebar.tsx` and `MobileFloatModal.tsx`.
 
 ### 5.5 Auth & Keyword APIs (`auth.ts`, `/api/keyword/*`, `/api/notes`, `/api/register`)
 - **`src/lib/auth.ts`:** `resolveAuthSecret()` returns `NEXTAUTH_SECRET` / `AUTH_SECRET` or an ephemeral CSPRNG secret when unset locally so `/api/auth/*` and `/api/notes` return clean `200`/`401` instead of `500`.
@@ -305,7 +314,7 @@ Click "Float" in Editor (FloatingDock.tsx)
   ├─> Desktop Non-PiP (Firefox / older browsers):
   │     Opens /floating popup -> BroadcastChannel + localStorage sync
   └─> Mobile / Popup Blocked:
-        Toggles interactive FloatingMiniPad (or use Installed PWA -> Android Pop-up View / Split Screen to float editable above any app)
+        Opens MobileFloatModal -> 1-tap WebAPK PWA install + Clean Pop-up Canvas (/floating?noteId=...&mobile=1) for Android Pop-up View / Split Screen (or optional in-app MiniPad)
 ```
 
 ---
@@ -314,7 +323,7 @@ Click "Float" in Editor (FloatingDock.tsx)
 
 ### 7.1 Browser Platform Limits (Documented Architectural Facts)
 - **Chromium Origin Strip on Document PiP (and Wasm Reality):** Chrome and Edge enforce an OS-level origin strip (`https://floating-notes.vercel.app`) on external `documentPictureInPicture` windows and popups for anti-phishing protection; browser JavaScript or WebAssembly (even compiled from Rust, C++, or C) executes inside the browser sandbox and cannot hide, shrink, or restyle that browser frame. Only an optional external native OS shell (e.g., a lightweight **Rust/Tauri WebView2** or **C++ WebView2** companion wrapper rendering `https://floating-notes.vercel.app`) can turn off OS window decorations (`decorations: false`) completely.
-- **Mobile Cross-App Floating Constraint:** Mobile browsers do not implement `Document Picture-in-Picture`, and Android `<video>` PiP is strictly read-only. For true editable cross-app floating on mobile, install the FloatNote PWA (`beforeinstallprompt` or Chrome Menu) and open it via Android **Pop-up view** or **Split screen**.
+- **Mobile Cross-App Floating Constraint:** Mobile browsers (Chrome Android, Samsung Internet, Safari iOS) do not implement `Document Picture-in-Picture`, and Android `<video>` PiP is strictly read-only. Web/PWA mitigates this via WebAPK (`public/manifest.json` + PNG icons + `public/sw.js` + `Clean Pop-up Canvas`) opened in Android **Pop-up view** or **Split screen** from Recents. Single-tap Messenger-style floating bubbles without OS Recents require a native Android APK wrapper using `SYSTEM_ALERT_WINDOW`.
 - **PWA Desktop App Mode:** Installing via Chrome/Edge ("Install page as app") launches the main app using `window-controls-overlay` / `standalone` without the main browser address bar.
 
 ### 7.2 Where to Implement Future Changes

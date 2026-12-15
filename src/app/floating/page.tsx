@@ -1,6 +1,7 @@
 'use client';
 
-import { useEffect, useRef, useState, useCallback } from 'react';
+import { useEffect, useRef, useState, useCallback, useSyncExternalStore } from 'react';
+import { useRouter } from 'next/navigation';
 import { useEditor, EditorContent, type Editor as TipTapEditor } from '@tiptap/react';
 import { broadcastSyncEvent, subscribeSyncEvents } from '@/lib/floating';
 import {
@@ -13,7 +14,7 @@ import { fileToCompressedDataUrl } from '@/lib/imageHelper';
 import { updateCloudNote } from '@/lib/migrate';
 import { getNoteAccentHex } from '@/lib/noteColors';
 import FloatingToolbar from '@/components/FloatingToolbar';
-import { Pin, Type, Copy, Check } from 'lucide-react';
+import { ArrowLeft, Pin, Type, Copy, Check } from 'lucide-react';
 
 interface StoredNoteItem {
   id: string;
@@ -41,20 +42,23 @@ function readStoredWorkspace(): StoredWorkspace | null {
 }
 
 export default function FloatingPage() {
+  const router = useRouter();
   const noteIdRef = useRef<string | null>(null);
   const debounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const pendingCloudSyncRef = useRef<(() => Promise<unknown>) | null>(null);
   const editorRef = useRef<TipTapEditor | null>(null);
   const imageInputRef = useRef<HTMLInputElement>(null);
 
-  const initialNoteId =
-    typeof window !== 'undefined'
-      ? new URLSearchParams(window.location.search).get('noteId') || ''
-      : '';
-  const initialStored = initialNoteId ? readStoredWorkspace() : null;
-  const initialNote = initialStored?.state?.notes?.find((n) => n.id === initialNoteId);
+  const isEmbeddedNav = useSyncExternalStore(
+    () => () => {},
+    () =>
+      !window.opener ||
+      new URLSearchParams(window.location.search).get('mobile') === '1',
+    () => false
+  );
 
-  const [noteTitle, setNoteTitle] = useState(() => initialNote?.title || 'Note');
-  const [noteColor, setNoteColor] = useState(() => initialNote?.color || 'default');
+  const [noteTitle, setNoteTitle] = useState('Note');
+  const [noteColor, setNoteColor] = useState('default');
   const [pinHint, setPinHint] = useState(false);
   const [showToolbar, setShowToolbar] = useState(false);
   const [copied, setCopied] = useState(false);
@@ -94,14 +98,18 @@ export default function FloatingPage() {
     if (/^[a-f0-9]{24}$/i.test(id) || id.startsWith('tmp-')) {
       const targetMode =
         workspaceMode === 'account' ? 'account' : workspaceMode === 'keyword' ? 'keyword' : 'temp';
-      if (debounceRef.current) clearTimeout(debounceRef.current);
-      debounceRef.current = setTimeout(() => {
-        void updateCloudNote(
+      const flushSync = () =>
+        updateCloudNote(
           id,
           nextTitle !== undefined ? { content: html, title: nextTitle } : { content: html },
           targetMode,
           activeKeyword
         );
+      pendingCloudSyncRef.current = flushSync;
+      if (debounceRef.current) clearTimeout(debounceRef.current);
+      debounceRef.current = setTimeout(() => {
+        pendingCloudSyncRef.current = null;
+        void flushSync();
       }, 600);
     }
   }, []);
@@ -109,7 +117,7 @@ export default function FloatingPage() {
   const editor = useEditor({
     immediatelyRender: false,
     extensions: createNoteExtensions('Write note... (paste image / $LaTeX$ / .md)'),
-    content: initialNote?.content || '',
+    content: '',
     editorProps: {
       attributes: {
         class: 'ProseMirror focus:outline-none text-[13.5px] leading-relaxed min-h-[140px]',
@@ -170,6 +178,7 @@ export default function FloatingPage() {
     noteIdRef.current = id;
     document.title = `${params.get('title') || 'Note'} - FloatNote`;
 
+    const rafId = requestAnimationFrame(syncFromStorage);
     const poll = setInterval(syncFromStorage, 500);
 
     const onStorage = (e: StorageEvent) => {
@@ -193,6 +202,7 @@ export default function FloatingPage() {
     });
 
     return () => {
+      cancelAnimationFrame(rafId);
       clearInterval(poll);
       window.removeEventListener('storage', onStorage);
       unsubscribe();
@@ -232,9 +242,22 @@ export default function FloatingPage() {
     } catch {}
   };
 
+  const handleBackToWorkspace = async () => {
+    if (debounceRef.current) {
+      clearTimeout(debounceRef.current);
+      debounceRef.current = null;
+    }
+    if (pendingCloudSyncRef.current) {
+      const flush = pendingCloudSyncRef.current;
+      pendingCloudSyncRef.current = null;
+      await flush().catch(() => {});
+    }
+    router.push('/');
+  };
+
   return (
     <div
-      className="group h-screen w-screen flex flex-col overflow-hidden"
+      className="group h-[100dvh] w-screen flex flex-col overflow-hidden"
       style={{ background: 'var(--bg-card)', color: 'var(--text)' }}
     >
       <input
@@ -259,6 +282,23 @@ export default function FloatingPage() {
       <div className="flex-1 overflow-y-auto px-3.5 pt-2.5 pb-3">
         <div className="flex items-center justify-between gap-2 mb-1.5">
           <div className="flex items-center gap-2 min-w-0 flex-1">
+            {isEmbeddedNav && (
+              <button
+                type="button"
+                onClick={() => void handleBackToWorkspace()}
+                className="inline-flex items-center gap-1 px-1.5 py-1 rounded-lg text-[11px] font-medium cursor-pointer shrink-0"
+                style={{
+                  background: 'var(--bg-alt)',
+                  color: 'var(--text)',
+                  border: '1px solid var(--border)',
+                }}
+                title="Back to full workspace"
+                aria-label="Back to workspace"
+              >
+                <ArrowLeft size={12} />
+                <span>Notes</span>
+              </button>
+            )}
             {accentHex && <span className="w-2 h-2 rounded-full shrink-0" style={{ background: accentHex }} />}
             <input
               type="text"
@@ -277,22 +317,26 @@ export default function FloatingPage() {
 
           <div
             className={`flex items-center gap-0.5 shrink-0 transition-opacity duration-150 ${
-              showToolbar || copied || pinHint ? 'opacity-100' : 'opacity-40 group-hover:opacity-100'
+              isEmbeddedNav || showToolbar || copied || pinHint
+                ? 'opacity-100'
+                : 'opacity-40 group-hover:opacity-100'
             }`}
           >
-            <button
-              type="button"
-              onClick={handleRequestRepin}
-              className="p-1 rounded cursor-pointer"
-              style={{
-                background: pinHint ? 'var(--bg-alt)' : 'transparent',
-                color: pinHint ? 'var(--text)' : 'var(--text-muted)',
-                border: pinHint ? '1px solid var(--border-strong)' : '1px solid transparent',
-              }}
-              title="Normal floating mode (click to pin Always-on-Top from workspace)"
-            >
-              <Pin size={12} />
-            </button>
+            {!isEmbeddedNav && (
+              <button
+                type="button"
+                onClick={handleRequestRepin}
+                className="p-1 rounded cursor-pointer"
+                style={{
+                  background: pinHint ? 'var(--bg-alt)' : 'transparent',
+                  color: pinHint ? 'var(--text)' : 'var(--text-muted)',
+                  border: pinHint ? '1px solid var(--border-strong)' : '1px solid transparent',
+                }}
+                title="Normal floating mode (click to pin Always-on-Top from workspace)"
+              >
+                <Pin size={12} />
+              </button>
+            )}
             <button
               type="button"
               onClick={() => setShowToolbar((v) => !v)}
