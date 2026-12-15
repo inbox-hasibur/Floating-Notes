@@ -200,7 +200,7 @@ export default function FloatingPage() {
     };
   }, [editor, syncFromStorage]);
 
-  const accentHex = getNoteAccentHex(noteColor) || 'var(--accent)';
+  const accentHex = getNoteAccentHex(noteColor);
 
   const handleImagePick = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
@@ -259,7 +259,7 @@ export default function FloatingPage() {
       <div className="flex-1 overflow-y-auto px-3.5 pt-2.5 pb-3">
         <div className="flex items-center justify-between gap-2 mb-1.5">
           <div className="flex items-center gap-2 min-w-0 flex-1">
-            <span className="w-2 h-2 rounded-full shrink-0" style={{ background: accentHex }} />
+            {accentHex && <span className="w-2 h-2 rounded-full shrink-0" style={{ background: accentHex }} />}
             <input
               type="text"
               value={noteTitle}
@@ -285,10 +285,11 @@ export default function FloatingPage() {
               onClick={handleRequestRepin}
               className="p-1 rounded cursor-pointer"
               style={{
-                background: pinHint ? 'var(--accent-soft)' : 'transparent',
-                color: pinHint ? 'var(--accent)' : 'var(--text-muted)',
+                background: pinHint ? 'var(--bg-alt)' : 'transparent',
+                color: pinHint ? 'var(--text)' : 'var(--text-muted)',
+                border: pinHint ? '1px solid var(--border-strong)' : '1px solid transparent',
               }}
-              title="Unpinned window (click to request Always-on-Top in main workspace)"
+              title="Normal floating mode (click to pin Always-on-Top from workspace)"
             >
               <Pin size={12} />
             </button>
@@ -297,8 +298,9 @@ export default function FloatingPage() {
               onClick={() => setShowToolbar((v) => !v)}
               className="p-1 rounded cursor-pointer"
               style={{
-                background: showToolbar ? 'var(--accent-soft)' : 'transparent',
-                color: showToolbar ? 'var(--accent)' : 'var(--text-muted)',
+                background: showToolbar ? 'var(--bg-alt)' : 'transparent',
+                color: showToolbar ? 'var(--text)' : 'var(--text-muted)',
+                border: showToolbar ? '1px solid var(--border-strong)' : '1px solid transparent',
               }}
               title={showToolbar ? 'Hide formatting toolbar' : 'Show formatting toolbar'}
             >
@@ -308,7 +310,7 @@ export default function FloatingPage() {
               type="button"
               onClick={handleCopyMd}
               className="p-1 rounded cursor-pointer"
-              style={{ color: copied ? 'var(--success)' : 'var(--text-muted)' }}
+              style={{ color: copied ? 'var(--text)' : 'var(--text-muted)' }}
               title="Copy as Markdown"
             >
               {copied ? <Check size={12} /> : <Copy size={12} />}
@@ -320,8 +322,9 @@ export default function FloatingPage() {
           <div
             className="mb-1.5 px-2 py-1 rounded text-[11px] font-medium"
             style={{
-              background: 'var(--accent-soft)',
-              color: 'var(--accent)',
+              background: 'var(--bg-alt)',
+              color: 'var(--text)',
+              border: '1px solid var(--border-strong)',
             }}
           >
             Click &ldquo;Pin on top&rdquo; in the main workspace bar to dock Always-on-Top.

@@ -62,7 +62,7 @@ function purgeExpiredMemory(ipHash: string): TempMemoryNote[] {
 
 export function listMemoryTempNotes(ipHash: string): TempMemoryNote[] {
   return purgeExpiredMemory(ipHash).sort((a, b) => {
-    if (a.isPinned !== b.isPinned) return a.isPinned ? -1 : 1;
+    if (a.sortOrder !== b.sortOrder) return a.sortOrder - b.sortOrder;
     return b.updatedAt - a.updatedAt;
   });
 }
@@ -74,6 +74,8 @@ export function createMemoryTempNote(
     content?: string;
     tags?: string[];
     color?: string;
+    group?: string;
+    sortOrder?: number;
     isPinned?: boolean;
   }
 ): TempMemoryNote {
@@ -86,6 +88,8 @@ export function createMemoryTempNote(
     content: input.content || '',
     tags: Array.isArray(input.tags) ? input.tags : [],
     color: input.color || 'default',
+    group: typeof input.group === 'string' ? input.group.trim().slice(0, 40) : '',
+    sortOrder: typeof input.sortOrder === 'number' && Number.isFinite(input.sortOrder) ? input.sortOrder : 0,
     isPinned: Boolean(input.isPinned),
     updatedAt: now,
     expiresAt: now + TEMP_NOTE_TTL_MS,
@@ -97,7 +101,7 @@ export function createMemoryTempNote(
 export function updateMemoryTempNote(
   ipHash: string,
   id: string,
-  updates: Partial<Pick<TempMemoryNote, 'title' | 'content' | 'tags' | 'color' | 'isPinned'>>
+  updates: Partial<Pick<TempMemoryNote, 'title' | 'content' | 'tags' | 'color' | 'group' | 'sortOrder' | 'isPinned'>>
 ): TempMemoryNote | null {
   const active = purgeExpiredMemory(ipHash);
   const idx = active.findIndex((n) => n.id === id);
@@ -110,6 +114,10 @@ export function updateMemoryTempNote(
     ...(typeof updates.content === 'string' ? { content: updates.content } : {}),
     ...(Array.isArray(updates.tags) ? { tags: updates.tags } : {}),
     ...(typeof updates.color === 'string' ? { color: updates.color } : {}),
+    ...(typeof updates.group === 'string' ? { group: updates.group.trim().slice(0, 40) } : {}),
+    ...(typeof updates.sortOrder === 'number' && Number.isFinite(updates.sortOrder)
+      ? { sortOrder: updates.sortOrder }
+      : {}),
     ...(typeof updates.isPinned === 'boolean' ? { isPinned: updates.isPinned } : {}),
     updatedAt: Date.now(),
   };

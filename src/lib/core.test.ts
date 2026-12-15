@@ -117,8 +117,10 @@ describe('note mapper', () => {
     assert.equal(isValidNoteId('507f1f77bcf86cd799439011'), true);
     assert.equal(isValidNoteId('local-123'), false);
 
-    const patch = buildNotePatch({ title: 'Updated', content: '<p>Hi</p>' });
+    const patch = buildNotePatch({ title: 'Updated', content: '<p>Hi</p>', group: 'Work', sortOrder: 3 });
     assert.equal(patch.title, 'Updated');
+    assert.equal(patch.group, 'Work');
+    assert.equal(patch.sortOrder, 3);
     assert.equal('tags' in patch, false);
     assert.equal('color' in patch, false);
 
@@ -128,45 +130,76 @@ describe('note mapper', () => {
       content: '<p>Body</p>',
       tags: ['work'],
       color: 'blue',
-      isPinned: true,
+      group: 'Projects',
+      sortOrder: 2,
+      isPinned: false,
       updatedAt: new Date('2026-07-01T00:00:00Z'),
     });
     assert.equal(serialized.id, '507f1f77bcf86cd799439011');
-    assert.equal(serialized.isPinned, true);
+    assert.equal(serialized.group, 'Projects');
+    assert.equal(serialized.sortOrder, 2);
     assert.equal(serialized.color, 'blue');
   });
 });
 
 describe('useNoteStore state actions', () => {
-  it('creates, updates, replaces ID, pins, and deletes notes', () => {
+  it('creates, updates, groups, reorders, replaces ID, and deletes notes', () => {
     useNoteStore.setState({
       notes: [],
+      groups: [],
+      collapsedGroups: [],
       activeNoteId: null,
       workspaceMode: 'local',
       activeKeyword: '',
       searchQuery: '',
     });
 
-    const created = useNoteStore.getState().addNote({ title: 'Draft' });
-    assert.equal(useNoteStore.getState().activeNoteId, created.id);
+    const first = useNoteStore.getState().addNote({ title: 'First' });
+    const second = useNoteStore.getState().addNote({ title: 'Second' });
+    assert.equal(useNoteStore.getState().activeNoteId, second.id);
 
-    useNoteStore.getState().updateNote(created.id, { isPinned: true, tags: ['daily'] });
-    assert.equal(useNoteStore.getState().notes[0].isPinned, true);
-    assert.deepEqual(useNoteStore.getState().notes[0].tags, ['daily']);
+    useNoteStore.getState().updateNote(first.id, { tags: ['daily'] });
+    assert.deepEqual(
+      useNoteStore.getState().notes.find((n) => n.id === first.id)?.tags,
+      ['daily']
+    );
 
-    useNoteStore.getState().replaceNote(created.id, {
+    const createdGroup = useNoteStore.getState().addGroup('Study');
+    assert.equal(createdGroup, 'Study');
+
+    const moved = useNoteStore.getState().reorderNote(first.id, 'Study', 0);
+    assert.equal(moved.find((n) => n.id === first.id)?.group, 'Study');
+    assert.equal(moved.find((n) => n.id === first.id)?.sortOrder, 0);
+
+    useNoteStore.getState().renameGroup('Study', 'Research');
+    assert.equal(useNoteStore.getState().groups.includes('Research'), true);
+    assert.equal(
+      useNoteStore.getState().notes.find((n) => n.id === first.id)?.group,
+      'Research'
+    );
+
+    useNoteStore.getState().deleteGroup('Research');
+    assert.equal(
+      useNoteStore.getState().notes.find((n) => n.id === first.id)?.group,
+      ''
+    );
+
+    useNoteStore.getState().replaceNote(first.id, {
       id: '507f1f77bcf86cd799439011',
-      title: 'Draft',
+      title: 'First',
       content: '',
       tags: ['daily'],
       color: 'default',
-      isPinned: true,
+      group: '',
+      sortOrder: 0,
+      isPinned: false,
       updatedAt: Date.now() + 100,
     });
+    useNoteStore.getState().setActiveNoteId('507f1f77bcf86cd799439011');
     assert.equal(useNoteStore.getState().activeNoteId, '507f1f77bcf86cd799439011');
 
     useNoteStore.getState().deleteNote('507f1f77bcf86cd799439011');
-    assert.equal(useNoteStore.getState().notes.length, 0);
-    assert.equal(useNoteStore.getState().activeNoteId, null);
+    assert.equal(useNoteStore.getState().notes.length, 1);
+    assert.equal(useNoteStore.getState().activeNoteId, second.id);
   });
 });

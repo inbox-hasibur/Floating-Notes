@@ -45,6 +45,15 @@ const NoteSchema = new mongoose.Schema(
       type: String,
       default: 'default',
     },
+    group: {
+      type: String,
+      default: '',
+      trim: true,
+    },
+    sortOrder: {
+      type: Number,
+      default: 0,
+    },
     isPinned: {
       type: Boolean,
       default: false,
@@ -53,9 +62,9 @@ const NoteSchema = new mongoose.Schema(
   { timestamps: true }
 );
 
-NoteSchema.index({ ownerType: 1, keywordHash: 1, updatedAt: -1 });
+NoteSchema.index({ ownerType: 1, keywordHash: 1, sortOrder: 1, updatedAt: -1 });
 NoteSchema.index({ ownerType: 1, ipHash: 1, expiresAt: 1 });
-NoteSchema.index({ userId: 1, updatedAt: -1 });
+NoteSchema.index({ userId: 1, sortOrder: 1, updatedAt: -1 });
 // MongoDB TTL index automatically purges expired temporary IP notes
 NoteSchema.index({ expiresAt: 1 }, { expireAfterSeconds: 0 });
 

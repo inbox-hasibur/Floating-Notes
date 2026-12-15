@@ -100,8 +100,8 @@ export default function FloatingPiPContent({
         <p className="text-xs mb-3">No active note selected.</p>
         <button
           onClick={onDock}
-          className="px-3 py-1.5 rounded-lg text-xs font-semibold text-white cursor-pointer"
-          style={{ background: 'var(--accent)' }}
+          className="px-3 py-1.5 rounded-lg text-xs font-semibold cursor-pointer"
+          style={{ background: 'var(--text)', color: 'var(--bg)' }}
         >
           Return to App
         </button>
@@ -109,7 +109,7 @@ export default function FloatingPiPContent({
     );
   }
 
-  const accentHex = getNoteAccentHex(activeNote.color) || 'var(--accent)';
+  const accentHex = getNoteAccentHex(activeNote.color);
 
   const cycleNote = (dir: -1 | 1) => {
     if (notes.length <= 1) return;
@@ -162,10 +162,12 @@ export default function FloatingPiPContent({
       <div className="flex-1 overflow-y-auto px-3.5 pt-2.5 pb-3">
         <div className="flex items-center justify-between gap-2 mb-1.5">
           <div className="flex items-center gap-2 min-w-0 flex-1">
-            <span
-              className="w-2 h-2 rounded-full shrink-0"
-              style={{ background: accentHex }}
-            />
+            {accentHex && (
+              <span
+                className="w-2 h-2 rounded-full shrink-0"
+                style={{ background: accentHex }}
+              />
+            )}
             <input
               type="text"
               value={activeNote.title}
@@ -210,10 +212,10 @@ export default function FloatingPiPContent({
               onClick={onUnpin}
               className="p-1 rounded cursor-pointer transition-colors"
               style={{
-                background: 'var(--accent-soft)',
-                color: 'var(--accent)',
+                background: 'var(--text)',
+                color: 'var(--bg)',
               }}
-              title="Pinned on top (click to unpin into a normal floating window)"
+              title="Always-on-top mode (click to unpin into a normal floating window)"
               aria-label="Unpin always on top"
             >
               <Pin size={12} />
@@ -224,8 +226,9 @@ export default function FloatingPiPContent({
               onClick={() => setShowToolbar((v) => !v)}
               className="p-1 rounded cursor-pointer transition-colors"
               style={{
-                background: showToolbar ? 'var(--accent-soft)' : 'transparent',
-                color: showToolbar ? 'var(--accent)' : 'var(--text-muted)',
+                background: showToolbar ? 'var(--bg-alt)' : 'transparent',
+                color: showToolbar ? 'var(--text)' : 'var(--text-muted)',
+                border: showToolbar ? '1px solid var(--border-strong)' : '1px solid transparent',
               }}
               title={showToolbar ? 'Hide formatting toolbar' : 'Show formatting toolbar'}
             >
@@ -236,7 +239,7 @@ export default function FloatingPiPContent({
               type="button"
               onClick={handleCopyMd}
               className="p-1 rounded cursor-pointer transition-colors"
-              style={{ color: copied ? 'var(--success)' : 'var(--text-muted)' }}
+              style={{ color: copied ? 'var(--text)' : 'var(--text-muted)' }}
               title="Copy as Markdown"
             >
               {copied ? <Check size={12} /> : <Copy size={12} />}

@@ -14,7 +14,8 @@ Floating Notes is a lightweight, responsive pure-web & PWA note-taking app inspi
 - **Mobile Interactive Pad & Cross-App Video PiP:** On mobile, **Float** opens a draggable, corner-resizable floating card (`FloatingMiniPad`) with a **Pin Over Apps** (`PictureInPicture2`) action that streams your note onto a live `<canvas>` into OS `<video>` Picture-in-Picture over other phone apps.
 - **Installable PWA (`window-controls-overlay`):** Install from Chrome/Edge ("Install page as app") or Android Chrome ("Add to Home Screen") for a clean standalone window.
 
-**Zero-Friction Guest Notes & Three Access Options**
+**Organization, Zero-Friction Guest Notes & Three Access Options**
+- **Note Groups & Drag-and-Drop Sorting:** Organize notes into collapsible custom groups (or keep them Ungrouped), reorder notes inside any group or ungrouped list by dragging (or using the touch Move/Up/Down menu), and switch groups right from the editor.
 - **Start Writing Immediately:** Click **New Note** without signing in; temporary guest notes persist across reloads and tabs via `localStorage` and silent IP-scoped background sync.
 - **Keyword Quick Access (No Password):** Type a unique keyword and hit Enter to access everyday notes from any device without creating an account. *(Best for non-sensitive everyday notes; anyone entering the same keyword can view/edit that space.)*
 - **Email + Password & Google OAuth:** Private authenticated accounts via NextAuth + MongoDB.

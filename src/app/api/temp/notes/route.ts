@@ -1,7 +1,7 @@
 import { NextResponse } from 'next/server';
 import dbConnect from '@/lib/db/mongodb';
 import Note from '@/models/Note';
-import { buildNotePatch, isValidNoteId, serializeNote } from '@/lib/note-mapper';
+import { buildNotePatch, extractNoteCreateFields, isValidNoteId, serializeNote } from '@/lib/note-mapper';
 import {
   createMemoryTempNote,
   deleteMemoryTempNote,
@@ -20,6 +20,8 @@ function serializeTempMemory(note: ReturnType<typeof listMemoryTempNotes>[number
     content: note.content,
     tags: note.tags,
     color: note.color,
+    group: note.group,
+    sortOrder: note.sortOrder,
     isPinned: note.isPinned,
     updatedAt: note.updatedAt,
     expiresAt: note.expiresAt,
@@ -53,7 +55,7 @@ export async function GET(request: Request) {
       ipHash,
       expiresAt: { $gt: now },
     })
-      .sort({ isPinned: -1, updatedAt: -1 })
+      .sort({ sortOrder: 1, updatedAt: -1 })
       .lean();
 
     return NextResponse.json({
@@ -77,26 +79,14 @@ export async function POST(request: Request) {
       if (Array.isArray(body.notes)) {
         const created = body.notes.slice(0, 50).map((item: Record<string, unknown>) =>
           serializeTempMemory(
-            createMemoryTempNote(ipHash, {
-              title: typeof item.title === 'string' ? item.title : undefined,
-              content: typeof item.content === 'string' ? item.content : undefined,
-              tags: Array.isArray(item.tags) ? item.tags : [],
-              color: typeof item.color === 'string' ? item.color : 'default',
-              isPinned: Boolean(item.isPinned),
-            })
+            createMemoryTempNote(ipHash, extractNoteCreateFields(item))
           )
         );
         return NextResponse.json({ storage: 'memory', notes: created }, { status: 201 });
       }
 
       const note = serializeTempMemory(
-        createMemoryTempNote(ipHash, {
-          title: typeof body.title === 'string' ? body.title : undefined,
-          content: typeof body.content === 'string' ? body.content : undefined,
-          tags: Array.isArray(body.tags) ? body.tags : [],
-          color: typeof body.color === 'string' ? body.color : 'default',
-          isPinned: Boolean(body.isPinned),
-        })
+        createMemoryTempNote(ipHash, extractNoteCreateFields(body))
       );
       return NextResponse.json({ storage: 'memory', note }, { status: 201 });
     }
@@ -108,14 +98,10 @@ export async function POST(request: Request) {
       const created = await Promise.all(
         body.notes.slice(0, 50).map((item: Record<string, unknown>) =>
           Note.create({
-            title: typeof item.title === 'string' && item.title.trim() ? item.title.trim() : 'Untitled',
-            content: typeof item.content === 'string' ? item.content : '',
+            ...extractNoteCreateFields(item),
             ownerType: 'temp',
             ipHash,
             expiresAt,
-            tags: Array.isArray(item.tags) ? item.tags : [],
-            color: typeof item.color === 'string' ? item.color : 'default',
-            isPinned: Boolean(item.isPinned),
           })
         )
       );
@@ -129,14 +115,10 @@ export async function POST(request: Request) {
     }
 
     const created = await Note.create({
-      title: typeof body.title === 'string' && body.title.trim() ? body.title.trim() : 'Untitled',
-      content: typeof body.content === 'string' ? body.content : '',
+      ...extractNoteCreateFields(body),
       ownerType: 'temp',
       ipHash,
       expiresAt,
-      tags: Array.isArray(body.tags) ? body.tags : [],
-      color: typeof body.color === 'string' ? body.color : 'default',
-      isPinned: Boolean(body.isPinned),
     });
 
     return NextResponse.json(
@@ -168,6 +150,8 @@ export async function PUT(request: Request) {
         content: body.content,
         tags: body.tags,
         color: body.color,
+        group: body.group,
+        sortOrder: body.sortOrder,
         isPinned: body.isPinned,
       });
       if (!updated) {

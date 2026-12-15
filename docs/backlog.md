@@ -45,10 +45,12 @@
 - [x] KaTeX `InlineMath` (`$...$`) and `BlockMath` (`$$...$$`) TipTap extensions with click-to-edit UI (`mathExtension.tsx`)
 - [ ] Table extension and syntax-highlighted code blocks (Lowlight/Shiki)
 
-**UI/UX, Tests & Verification**
+**UI/UX, Organization, Tests & Verification**
+- [x] Sidebar **Folder Grouping System & Drag-and-Drop Reordering** (`group` & `sortOrder` synced across local, Temp, Keyword, and Account workspaces, plus touch move/reorder menu, replacing sidebar note pinning while keeping floating-window Always-on-Top Pin)
+- [x] Cohesive **Monochromatic Theme Redesign** across `WorkspaceModal.tsx` (high-contrast segmented Access tabs, restrained advisory cards, inverted monochrome CTAs), `Sidebar.tsx` Access card, `Editor.tsx` welcome screen, and floating panels (`FloatingPiPContent.tsx`, `/floating/page.tsx`, `FloatingMiniPad.tsx`, `FloatingToolbar.tsx`, `FloatingDock.tsx`)
 - [x] Balanced Light & Dark tokens (`globals.css`), mobile drawer (`Sidebar.tsx`), and redesigned `Editor.tsx`
-- [x] Unit test suite (`src/lib/core.test.ts`: 8/8 tests passing), `tsc --noEmit`, `eslint`, and `next build`
-- [ ] Keyboard shortcut palette (`Ctrl+K`) and folder/collection grouping
+- [x] Unit test suite (`src/lib/core.test.ts`), `tsc --noEmit`, `eslint`, and `next build`
+- [ ] Keyboard shortcut palette (`Ctrl+K`)
 
 ## Section 3: Sprint-Wise Feature Tracker
 
@@ -71,7 +73,6 @@
 ### Sprint 10 - Slim Floating Sync, Seamless IP Guest Notes, Image Paste, Markdown & LaTeX `[x]`
 - [x] Built `/api/temp/notes` and `src/lib/temp-server.ts` integrated silently into default guest mode, plus `imageHelper.ts`, `markdownHelper.ts`, `mathExtension.tsx`, and live 0ms sync.
 
-### Sprint 11 - Single-Layer Floating Canvas, Pin/Unpin, Multi-Window & Mobile Video PiP `[x]`
-- [x] Removed redundant mid header bar from `FloatingPiPContent.tsx` and `/floating/page.tsx` so only the browser's thin origin bar + clean inline canvas appear (with hover-only controls and collapsible `T` toolbar).
-- [x] Added `Pin` / `Unpin` toggle beside `T` and `Copy` (`FloatingPiPContent` -> `/floating` popup when unpinned, plus 1-click **"Pin on top"** promotion back to PiP), and added **Multi-Window (2+ floating notes)** launch & `BroadcastChannel` 0ms live sync across `FloatingDock.tsx`, `Sidebar.tsx`, `Editor.tsx`, `workspaceActions.ts`, and `/floating/page.tsx`.
-- [x] Added `src/lib/canvasPiP.ts` for mobile cross-app `<video>` Picture-in-Picture (`FloatingMiniPad.tsx`), `public/icon.svg`, `window-controls-overlay` in `public/manifest.json`, and aligned `sitemap.ts` / `layout.tsx` metadata URLs.
+### Sprint 12 - Sidebar Grouping, Drag-Drop Sorting & Monochromatic Redesign `[x]`
+- [x] Replaced sidebar/editor per-note pinning with collapsible **Note Groups** (create, rename, delete-to-ungroup, create note in group) and **Drag-and-Drop Reordering** both inside groups, across groups, and within Ungrouped (`sortOrder` & `group` added to `Note.ts`, `note-mapper.ts`, `temp-server.ts`, `migrate.ts`, `useNoteStore.ts`, `workspaceActions.ts`, `/api/notes`, `/api/keyword/notes`, `/api/temp/notes`, plus mobile move/reorder menu in `Sidebar.tsx` and Editor group selector).
+- [x] Retained Always-on-Top **Pin / Unpin** toggle inside floating windows (`FloatingPiPContent.tsx`, `/floating/page.tsx`, `FloatingDock.tsx`) and unified the login/quick-access modal (`WorkspaceModal.tsx`) and all floating surfaces into a cohesive monochromatic theme with high-contrast segmented tabs.

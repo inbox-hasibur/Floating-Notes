@@ -1,7 +1,7 @@
 'use client';
 
 import { useState, useRef, useEffect, useMemo, useSyncExternalStore } from 'react';
-import { useNoteStore } from '@/store/useNoteStore';
+import { compareNotesOrder, Note, useNoteStore } from '@/store/useNoteStore';
 import { useSession } from 'next-auth/react';
 import { useTheme } from 'next-themes';
 import { openPopupWindow } from '@/lib/floating';
@@ -11,7 +11,10 @@ import { getNoteAccentHex } from '@/lib/noteColors';
 import {
   createAndSyncNote,
   deleteAndSyncNote,
+  deleteGroupAndSync,
   refreshActiveCloudWorkspace,
+  renameGroupAndSync,
+  reorderNoteAndSync,
   updateAndSyncNote,
 } from '@/lib/workspaceActions';
 import {
@@ -21,7 +24,6 @@ import {
   Moon,
   Pencil,
   Trash2,
-  Pin,
   KeyRound,
   ShieldCheck,
   Laptop,
@@ -30,6 +32,15 @@ import {
   PictureInPicture2,
   FileUp,
   ExternalLink,
+  Folder,
+  FolderPlus,
+  FolderInput,
+  ChevronDown,
+  ChevronRight,
+  GripVertical,
+  ArrowUp,
+  ArrowDown,
+  Check,
 } from 'lucide-react';
 
 function formatRelativeTime(ts: number): string {
@@ -44,9 +55,13 @@ function formatRelativeTime(ts: number): string {
   return new Date(ts).toLocaleDateString();
 }
 
+const UNGROUPED_SENTINEL = '__UNGROUPED__';
+
 export default function Sidebar() {
   const {
     notes,
+    groups,
+    collapsedGroups,
     activeNoteId,
     searchQuery,
     workspaceMode,
@@ -55,6 +70,8 @@ export default function Sidebar() {
     mobileFloatingOpen,
     mobileSidebarOpen,
     syncStatus,
+    addGroup,
+    toggleGroupCollapsed,
     setActiveNoteId,
     setSearchQuery,
     setMobileSidebarOpen,
@@ -68,9 +85,27 @@ export default function Sidebar() {
     () => true,
     () => false
   );
+
   const [editingTitleId, setEditingTitleId] = useState<string | null>(null);
   const [editTitle, setEditTitle] = useState('');
+  const [showNewGroupBar, setShowNewGroupBar] = useState(false);
+  const [newGroupName, setNewGroupName] = useState('');
+  const [editingGroupName, setEditingGroupName] = useState<string | null>(null);
+  const [editGroupValue, setEditGroupValue] = useState('');
+  const [moveMenuNoteId, setMoveMenuNoteId] = useState<string | null>(null);
+
+  const [dragNoteId, setDragNoteId] = useState<string | null>(null);
+  const [dropTarget, setDropTarget] = useState<{
+    group: string;
+    index: number;
+    cardId: string;
+    position: 'top' | 'bottom';
+  } | null>(null);
+  const [dragHoverGroup, setDragHoverGroup] = useState<string | null>(null);
+
   const editInputRef = useRef<HTMLInputElement>(null);
+  const editGroupInputRef = useRef<HTMLInputElement>(null);
+  const newGroupInputRef = useRef<HTMLInputElement>(null);
   const importInputRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
@@ -80,9 +115,23 @@ export default function Sidebar() {
     }
   }, [editingTitleId]);
 
+  useEffect(() => {
+    if (editingGroupName && editGroupInputRef.current) {
+      editGroupInputRef.current.focus();
+      editGroupInputRef.current.select();
+    }
+  }, [editingGroupName]);
+
+  useEffect(() => {
+    if (showNewGroupBar && newGroupInputRef.current) {
+      newGroupInputRef.current.focus();
+    }
+  }, [showNewGroupBar]);
+
   const startEditing = (id: string, currentTitle: string) => {
     setEditingTitleId(id);
     setEditTitle(currentTitle);
+    setMoveMenuNoteId(null);
   };
 
   const saveTitle = () => {
@@ -103,6 +152,23 @@ export default function Sidebar() {
     }
   };
 
+  const handleCreateGroup = (e?: React.FormEvent) => {
+    e?.preventDefault();
+    const created = addGroup(newGroupName);
+    if (created) {
+      setNewGroupName('');
+      setShowNewGroupBar(false);
+    }
+  };
+
+  const saveGroupRename = () => {
+    if (editingGroupName && editGroupValue.trim()) {
+      renameGroupAndSync(editingGroupName, editGroupValue.trim());
+    }
+    setEditingGroupName(null);
+    setEditGroupValue('');
+  };
+
   const filteredNotes = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
     const list = q
@@ -110,20 +176,41 @@ export default function Sidebar() {
           const titleMatch = (n.title || '').toLowerCase().includes(q);
           const bodyMatch = htmlToPlainText(n.content || '').toLowerCase().includes(q);
           const tagMatch = (n.tags || []).some((t) => t.toLowerCase().includes(q));
-          return titleMatch || bodyMatch || tagMatch;
+          const groupMatch = (n.group || '').toLowerCase().includes(q);
+          return titleMatch || bodyMatch || tagMatch || groupMatch;
         })
       : notes;
 
-    return [...list].sort((a, b) => {
-      if (Boolean(a.isPinned) !== Boolean(b.isPinned)) {
-        return a.isPinned ? -1 : 1;
-      }
-      return (b.updatedAt || 0) - (a.updatedAt || 0);
-    });
+    return [...list].sort(compareNotesOrder);
   }, [notes, searchQuery]);
 
-  const handleNewNote = async () => {
-    await createAndSyncNote();
+  const { groupSections, ungroupedNotes } = useMemo(() => {
+    const q = searchQuery.trim().toLowerCase();
+    const bucketMap = new Map<string, Note[]>();
+    for (const g of groups) {
+      bucketMap.set(g, []);
+    }
+    const ungrouped: Note[] = [];
+
+    for (const n of filteredNotes) {
+      const grp = (n.group || '').trim();
+      if (grp) {
+        if (!bucketMap.has(grp)) bucketMap.set(grp, []);
+        bucketMap.get(grp)!.push(n);
+      } else {
+        ungrouped.push(n);
+      }
+    }
+
+    const sections = Array.from(bucketMap.entries())
+      .filter(([name, items]) => !q || items.length > 0 || name.toLowerCase().includes(q))
+      .map(([name, items]) => ({ name, items }));
+
+    return { groupSections: sections, ungroupedNotes: ungrouped };
+  }, [filteredNotes, groups, searchQuery]);
+
+  const handleNewNote = async (targetGroup = '') => {
+    await createAndSyncNote(targetGroup ? { group: targetGroup } : undefined);
     setMobileSidebarOpen(false);
   };
 
@@ -141,6 +228,322 @@ export default function Sidebar() {
       tags: isMd ? ['markdown'] : [],
     });
     setMobileSidebarOpen(false);
+  };
+
+  const handleCardDrop = (e: React.DragEvent, fallbackGroup: string, fallbackIndex: number) => {
+    e.preventDefault();
+    e.stopPropagation();
+    const dragged = dragNoteId || e.dataTransfer.getData('text/plain');
+    if (dragged) {
+      if (dropTarget) {
+        reorderNoteAndSync(dragged, dropTarget.group, dropTarget.index);
+      } else {
+        reorderNoteAndSync(dragged, fallbackGroup, fallbackIndex);
+      }
+    }
+    setDragNoteId(null);
+    setDropTarget(null);
+    setDragHoverGroup(null);
+  };
+
+  const handleBucketDrop = (e: React.DragEvent, bucketGroup: string, bucketLength: number) => {
+    e.preventDefault();
+    e.stopPropagation();
+    const dragged = dragNoteId || e.dataTransfer.getData('text/plain');
+    if (dragged) {
+      reorderNoteAndSync(dragged, bucketGroup, bucketLength);
+    }
+    setDragNoteId(null);
+    setDropTarget(null);
+    setDragHoverGroup(null);
+  };
+
+  const renderNoteCard = (note: Note, bucketGroup: string, indexInBucket: number, bucketLength: number) => {
+    const isActive = activeNoteId === note.id;
+    const accentHex = getNoteAccentHex(note.color);
+    const previewText = htmlToPlainText(note.content || '').replace(/\s+/g, ' ').trim();
+    const isFloatingThis = (floatingWindowOpen || mobileFloatingOpen) && isActive;
+    const isDropBefore = dropTarget?.cardId === note.id && dropTarget.position === 'top';
+    const isDropAfter = dropTarget?.cardId === note.id && dropTarget.position === 'bottom';
+    const showMoveMenu = moveMenuNoteId === note.id;
+
+    return (
+      <div key={note.id} className="relative">
+        {isDropBefore && (
+          <div
+            className="h-0.5 rounded-full mx-1 mb-0.5 pointer-events-none"
+            style={{ background: 'var(--text)' }}
+          />
+        )}
+
+        <div
+          role="button"
+          tabIndex={0}
+          draggable={editingTitleId !== note.id}
+          onDragStart={(e) => {
+            setDragNoteId(note.id);
+            setMoveMenuNoteId(null);
+            e.dataTransfer.effectAllowed = 'move';
+            e.dataTransfer.setData('text/plain', note.id);
+          }}
+          onDragOver={(e) => {
+            if (!dragNoteId || dragNoteId === note.id) return;
+            e.preventDefault();
+            e.stopPropagation();
+            const rect = e.currentTarget.getBoundingClientRect();
+            const position = e.clientY < rect.top + rect.height / 2 ? 'top' : 'bottom';
+            const index = position === 'top' ? indexInBucket : indexInBucket + 1;
+            setDragHoverGroup(null);
+            setDropTarget({ group: bucketGroup, index, cardId: note.id, position });
+          }}
+          onDrop={(e) => handleCardDrop(e, bucketGroup, indexInBucket)}
+          onDragEnd={() => {
+            setDragNoteId(null);
+            setDropTarget(null);
+            setDragHoverGroup(null);
+          }}
+          onClick={() => {
+            if (editingTitleId !== note.id) {
+              setActiveNoteId(note.id);
+              setMoveMenuNoteId(null);
+              setMobileSidebarOpen(false);
+            }
+          }}
+          onKeyDown={(e) => {
+            if (e.key === 'Enter' && editingTitleId !== note.id) {
+              setActiveNoteId(note.id);
+              setMobileSidebarOpen(false);
+            }
+          }}
+          className={`group relative rounded-xl p-2.5 transition-all cursor-pointer select-none ${
+            dragNoteId === note.id ? 'opacity-45' : 'opacity-100'
+          }`}
+          style={{
+            background: isActive ? 'var(--bg-card)' : 'transparent',
+            border: isActive
+              ? '1px solid var(--border-strong)'
+              : '1px solid transparent',
+            boxShadow: isActive ? '0 2px 8px var(--popup-shadow)' : 'none',
+          }}
+        >
+          <div className="flex items-start justify-between gap-1.5">
+            <div className="flex items-center gap-1.5 min-w-0 flex-1">
+              <span
+                className="opacity-35 group-hover:opacity-80 cursor-grab active:cursor-grabbing shrink-0"
+                style={{ color: 'var(--text-muted)' }}
+                title="Drag to reorder or move between groups"
+              >
+                <GripVertical size={11} />
+              </span>
+
+              {accentHex && (
+                <span
+                  className="w-2 h-2 rounded-full shrink-0"
+                  style={{ background: accentHex }}
+                />
+              )}
+
+              {editingTitleId === note.id ? (
+                <input
+                  ref={editInputRef}
+                  type="text"
+                  value={editTitle}
+                  onChange={(e) => setEditTitle(e.target.value)}
+                  onBlur={saveTitle}
+                  onKeyDown={handleTitleKeyDown}
+                  onClick={(e) => e.stopPropagation()}
+                  className="flex-1 bg-transparent text-xs font-semibold outline-none border-b"
+                  style={{ color: 'var(--text)', borderColor: 'var(--border-strong)' }}
+                />
+              ) : (
+                <span
+                  className="text-xs font-semibold truncate"
+                  style={{ color: 'var(--text)' }}
+                >
+                  {note.title || 'Untitled Note'}
+                </span>
+              )}
+            </div>
+
+            <div className="flex items-center gap-0.5 shrink-0 opacity-100 md:opacity-0 md:group-hover:opacity-100 transition-opacity">
+              <button
+                type="button"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  openPopupWindow(note.id, note.title || 'Note', {
+                    width: 350,
+                    height: 270,
+                  });
+                }}
+                className="hidden sm:inline-flex p-1 rounded hover:opacity-80 cursor-pointer"
+                style={{ color: 'var(--text-muted)' }}
+                title="Open in separate floating window"
+                aria-label="Open floating window"
+              >
+                <ExternalLink size={11} />
+              </button>
+              <button
+                type="button"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  setMoveMenuNoteId((curr) => (curr === note.id ? null : note.id));
+                }}
+                className="p-1 rounded hover:opacity-80 cursor-pointer"
+                style={{
+                  color: showMoveMenu ? 'var(--text)' : 'var(--text-muted)',
+                  background: showMoveMenu ? 'var(--bg-alt)' : 'transparent',
+                }}
+                title="Move to group or reorder"
+                aria-label="Move or reorder note"
+              >
+                <FolderInput size={11} />
+              </button>
+              <button
+                type="button"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  startEditing(note.id, note.title || 'Untitled Note');
+                }}
+                className="p-1 rounded hover:opacity-80 cursor-pointer"
+                style={{ color: 'var(--text-muted)' }}
+                title="Rename note"
+                aria-label="Rename note"
+              >
+                <Pencil size={11} />
+              </button>
+              <button
+                type="button"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  if (confirm('Delete this note?')) {
+                    void deleteAndSyncNote(note.id);
+                  }
+                }}
+                className="p-1 rounded hover:opacity-80 cursor-pointer"
+                style={{ color: 'var(--text-muted)' }}
+                title="Delete note"
+                aria-label="Delete note"
+              >
+                <Trash2 size={11} />
+              </button>
+            </div>
+          </div>
+
+          <p
+            className="text-[11px] truncate mt-1 pl-4"
+            style={{ color: 'var(--text-muted)' }}
+          >
+            {previewText || 'Empty note...'}
+          </p>
+
+          <div className="flex items-center justify-between gap-2 mt-1.5 pl-4">
+            <div className="flex items-center gap-1 min-w-0 overflow-hidden">
+              {(note.tags || []).slice(0, 2).map((tag) => (
+                <span
+                  key={tag}
+                  className="text-[10px] px-1.5 py-0.2 rounded truncate"
+                  style={{ background: 'var(--bg-alt)', color: 'var(--text-muted)' }}
+                >
+                  #{tag}
+                </span>
+              ))}
+            </div>
+            <span
+              className="text-[10px] shrink-0 flex items-center gap-1"
+              style={{ color: 'var(--text-muted)' }}
+            >
+              {isFloatingThis && (
+                <span style={{ color: 'var(--text)' }} title="Currently floating">
+                  ●
+                </span>
+              )}
+              {formatRelativeTime(note.updatedAt)}
+            </span>
+          </div>
+
+          {showMoveMenu && (
+            <div
+              onClick={(e) => e.stopPropagation()}
+              className="mt-2 pt-2 border-t space-y-1.5"
+              style={{ borderColor: 'var(--border)' }}
+            >
+              <div className="flex items-center justify-between gap-1">
+                <span className="text-[10px] font-medium" style={{ color: 'var(--text-muted)' }}>
+                  Reorder
+                </span>
+                <div className="flex items-center gap-1">
+                  <button
+                    type="button"
+                    disabled={indexInBucket === 0}
+                    onClick={() => reorderNoteAndSync(note.id, bucketGroup, Math.max(0, indexInBucket - 1))}
+                    className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded text-[10px] disabled:opacity-35 cursor-pointer"
+                    style={{ background: 'var(--bg-alt)', color: 'var(--text)', border: '1px solid var(--border)' }}
+                    title="Move up"
+                  >
+                    <ArrowUp size={10} /> Up
+                  </button>
+                  <button
+                    type="button"
+                    disabled={indexInBucket >= bucketLength - 1}
+                    onClick={() => reorderNoteAndSync(note.id, bucketGroup, Math.min(bucketLength, indexInBucket + 2))}
+                    className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded text-[10px] disabled:opacity-35 cursor-pointer"
+                    style={{ background: 'var(--bg-alt)', color: 'var(--text)', border: '1px solid var(--border)' }}
+                    title="Move down"
+                  >
+                    <ArrowDown size={10} /> Down
+                  </button>
+                </div>
+              </div>
+
+              <div className="flex flex-wrap items-center gap-1">
+                <button
+                  type="button"
+                  onClick={() => {
+                    reorderNoteAndSync(note.id, '', 0);
+                    setMoveMenuNoteId(null);
+                  }}
+                  className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[10px] cursor-pointer"
+                  style={{
+                    background: bucketGroup === '' ? 'var(--text)' : 'var(--bg-alt)',
+                    color: bucketGroup === '' ? 'var(--bg)' : 'var(--text-muted)',
+                    border: '1px solid var(--border)',
+                  }}
+                >
+                  {bucketGroup === '' && <Check size={9} />}
+                  Ungrouped
+                </button>
+                {groups.map((grp) => (
+                  <button
+                    key={grp}
+                    type="button"
+                    onClick={() => {
+                      reorderNoteAndSync(note.id, grp, 0);
+                      setMoveMenuNoteId(null);
+                    }}
+                    className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[10px] cursor-pointer truncate max-w-[120px]"
+                    style={{
+                      background: bucketGroup === grp ? 'var(--text)' : 'var(--bg-alt)',
+                      color: bucketGroup === grp ? 'var(--bg)' : 'var(--text-muted)',
+                      border: '1px solid var(--border)',
+                    }}
+                  >
+                    {bucketGroup === grp && <Check size={9} />}
+                    {grp}
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
+        </div>
+
+        {isDropAfter && (
+          <div
+            className="h-0.5 rounded-full mx-1 mt-0.5 pointer-events-none"
+            style={{ background: 'var(--text)' }}
+          />
+        )}
+      </div>
+    );
   };
 
   const isCloudMode =
@@ -167,8 +570,8 @@ export default function Sidebar() {
         >
           <div className="flex items-center gap-2">
             <span
-              className="w-7 h-7 rounded-lg flex items-center justify-center text-white shrink-0"
-              style={{ background: 'var(--accent)' }}
+              className="w-7 h-7 rounded-lg flex items-center justify-center shrink-0"
+              style={{ background: 'var(--text)', color: 'var(--bg)' }}
             >
               <PictureInPicture2 size={15} />
             </span>
@@ -220,9 +623,9 @@ export default function Sidebar() {
           >
             <div className="flex items-center gap-2 min-w-0">
               {status === 'authenticated' || workspaceMode === 'account' ? (
-                <ShieldCheck size={15} style={{ color: 'var(--success)' }} className="shrink-0" />
+                <ShieldCheck size={15} style={{ color: 'var(--text)' }} className="shrink-0" />
               ) : workspaceMode === 'keyword' ? (
-                <KeyRound size={15} style={{ color: 'var(--warn)' }} className="shrink-0" />
+                <KeyRound size={15} style={{ color: 'var(--text)' }} className="shrink-0" />
               ) : (
                 <Laptop size={15} style={{ color: 'var(--text-muted)' }} className="shrink-0" />
               )}
@@ -245,7 +648,11 @@ export default function Sidebar() {
             </div>
             <span
               className="text-[10px] font-medium px-2 py-0.5 rounded-md shrink-0"
-              style={{ background: 'var(--bg-card)', color: 'var(--accent)', border: '1px solid var(--border)' }}
+              style={{
+                background: 'var(--bg-card)',
+                color: 'var(--text)',
+                border: '1px solid var(--border-strong)',
+              }}
             >
               Access
             </span>
@@ -254,12 +661,27 @@ export default function Sidebar() {
           <div className="flex items-center gap-1.5">
             <button
               type="button"
-              onClick={handleNewNote}
-              className="flex-1 flex items-center justify-center gap-1.5 text-white py-2 rounded-xl text-xs font-semibold transition-opacity hover:opacity-95 active:scale-[0.99] cursor-pointer"
-              style={{ background: 'var(--accent)' }}
+              onClick={() => void handleNewNote('')}
+              className="flex-1 flex items-center justify-center gap-1.5 py-2 rounded-xl text-xs font-semibold transition-opacity hover:opacity-90 active:scale-[0.99] cursor-pointer"
+              style={{ background: 'var(--text)', color: 'var(--bg)' }}
             >
               <Plus size={14} />
               New Note
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setShowNewGroupBar((v) => !v)}
+              className="p-2 rounded-xl transition-colors cursor-pointer"
+              style={{
+                background: showNewGroupBar ? 'var(--bg-card)' : 'var(--bg-alt)',
+                border: `1px solid ${showNewGroupBar ? 'var(--border-strong)' : 'var(--border)'}`,
+                color: showNewGroupBar ? 'var(--text)' : 'var(--text-muted)',
+              }}
+              title="Create a note group"
+              aria-label="Create note group"
+            >
+              <FolderPlus size={14} />
             </button>
 
             <input
@@ -303,6 +725,54 @@ export default function Sidebar() {
             )}
           </div>
 
+          {showNewGroupBar && (
+            <form
+              onSubmit={handleCreateGroup}
+              className="flex items-center gap-1.5 p-1.5 rounded-xl"
+              style={{
+                background: 'var(--bg-alt)',
+                border: '1px solid var(--border-strong)',
+              }}
+            >
+              <Folder size={13} style={{ color: 'var(--text-muted)' }} className="ml-1 shrink-0" />
+              <input
+                ref={newGroupInputRef}
+                type="text"
+                value={newGroupName}
+                onChange={(e) => setNewGroupName(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === 'Escape') {
+                    setShowNewGroupBar(false);
+                    setNewGroupName('');
+                  }
+                }}
+                placeholder="New group name..."
+                maxLength={40}
+                className="flex-1 min-w-0 bg-transparent text-xs outline-none"
+                style={{ color: 'var(--text)' }}
+              />
+              <button
+                type="submit"
+                className="px-2 py-1 rounded-lg text-[11px] font-semibold cursor-pointer shrink-0"
+                style={{ background: 'var(--text)', color: 'var(--bg)' }}
+              >
+                Add
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setShowNewGroupBar(false);
+                  setNewGroupName('');
+                }}
+                className="p-1 rounded cursor-pointer shrink-0"
+                style={{ color: 'var(--text-muted)' }}
+                aria-label="Cancel new group"
+              >
+                <X size={12} />
+              </button>
+            </form>
+          )}
+
           <div
             className="flex items-center gap-2 px-2.5 py-1.5 rounded-xl"
             style={{
@@ -315,7 +785,7 @@ export default function Sidebar() {
               type="text"
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
-              placeholder="Search notes or tags..."
+              placeholder="Search notes, groups or tags..."
               aria-label="Search notes"
               className="flex-1 bg-transparent text-xs outline-none"
               style={{ color: 'var(--text)' }}
@@ -334,8 +804,8 @@ export default function Sidebar() {
           </div>
         </div>
 
-        <div className="flex-1 overflow-y-auto px-2.5 py-1.5 space-y-1">
-          {filteredNotes.length === 0 ? (
+        <div className="flex-1 overflow-y-auto px-2.5 py-1.5 space-y-2">
+          {filteredNotes.length === 0 && groupSections.length === 0 ? (
             <div className="text-center px-3 py-8">
               <p className="text-xs font-medium" style={{ color: 'var(--text-muted)' }}>
                 {notes.length === 0 ? 'No notes yet' : 'No matching notes'}
@@ -347,167 +817,189 @@ export default function Sidebar() {
               </p>
             </div>
           ) : (
-            filteredNotes.map((note) => {
-              const isActive = activeNoteId === note.id;
-              const accentHex = getNoteAccentHex(note.color);
-              const previewText = htmlToPlainText(note.content || '').replace(/\s+/g, ' ').trim();
-              const isFloatingThis = (floatingWindowOpen || mobileFloatingOpen) && isActive;
+            <>
+              {groupSections.map(({ name, items }) => {
+                const isCollapsed = !searchQuery.trim() && collapsedGroups.includes(name);
+                const isHoveredForDrop = dragHoverGroup === name;
 
-              return (
-                <div
-                  key={note.id}
-                  role="button"
-                  tabIndex={0}
-                  onClick={() => {
-                    if (editingTitleId !== note.id) {
-                      setActiveNoteId(note.id);
-                      setMobileSidebarOpen(false);
-                    }
-                  }}
-                  onKeyDown={(e) => {
-                    if (e.key === 'Enter' && editingTitleId !== note.id) {
-                      setActiveNoteId(note.id);
-                      setMobileSidebarOpen(false);
-                    }
-                  }}
-                  className="group relative rounded-xl p-2.5 transition-all cursor-pointer select-none"
-                  style={{
-                    background: isActive ? 'var(--bg-card)' : 'transparent',
-                    border: isActive
-                      ? '1px solid var(--border-strong)'
-                      : '1px solid transparent',
-                    boxShadow: isActive ? '0 2px 8px var(--popup-shadow)' : 'none',
-                  }}
-                >
-                  <div className="flex items-start justify-between gap-1.5">
-                    <div className="flex items-center gap-1.5 min-w-0 flex-1">
-                      {accentHex && (
-                        <span
-                          className="w-2 h-2 rounded-full shrink-0"
-                          style={{ background: accentHex }}
-                        />
-                      )}
-                      {note.isPinned && (
-                        <Pin size={11} style={{ color: 'var(--accent)' }} className="shrink-0" />
-                      )}
-
-                      {editingTitleId === note.id ? (
-                        <input
-                          ref={editInputRef}
-                          type="text"
-                          value={editTitle}
-                          onChange={(e) => setEditTitle(e.target.value)}
-                          onBlur={saveTitle}
-                          onKeyDown={handleTitleKeyDown}
-                          onClick={(e) => e.stopPropagation()}
-                          className="flex-1 bg-transparent text-xs font-semibold outline-none border-b"
-                          style={{ color: 'var(--text)', borderColor: 'var(--accent)' }}
-                        />
-                      ) : (
-                        <span
-                          className="text-xs font-semibold truncate"
-                          style={{ color: 'var(--text)' }}
-                        >
-                          {note.title || 'Untitled Note'}
-                        </span>
-                      )}
-                    </div>
-
-                    <div className="flex items-center gap-0.5 shrink-0 opacity-100 md:opacity-0 md:group-hover:opacity-100 transition-opacity">
-                      <button
-                        type="button"
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          openPopupWindow(note.id, note.title || 'Note', {
-                            width: 350,
-                            height: 270,
-                          });
-                        }}
-                        className="hidden sm:inline-flex p-1 rounded hover:opacity-80 cursor-pointer"
-                        style={{ color: 'var(--text-muted)' }}
-                        title="Open in separate floating window"
-                        aria-label="Open floating window"
-                      >
-                        <ExternalLink size={11} />
-                      </button>
-                      <button
-                        type="button"
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          updateAndSyncNote(note.id, { isPinned: !note.isPinned }, true);
-                        }}
-                        className="p-1 rounded hover:opacity-80 cursor-pointer"
-                        style={{ color: note.isPinned ? 'var(--accent)' : 'var(--text-muted)' }}
-                        title={note.isPinned ? 'Unpin note' : 'Pin note'}
-                        aria-label="Toggle pin"
-                      >
-                        <Pin size={11} />
-                      </button>
-                      <button
-                        type="button"
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          startEditing(note.id, note.title || 'Untitled Note');
-                        }}
-                        className="p-1 rounded hover:opacity-80 cursor-pointer"
-                        style={{ color: 'var(--text-muted)' }}
-                        title="Rename note"
-                        aria-label="Rename note"
-                      >
-                        <Pencil size={11} />
-                      </button>
-                      <button
-                        type="button"
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          if (confirm('Delete this note?')) {
-                            void deleteAndSyncNote(note.id);
-                          }
-                        }}
-                        className="p-1 rounded hover:opacity-80 cursor-pointer"
-                        style={{ color: 'var(--text-muted)' }}
-                        title="Delete note"
-                        aria-label="Delete note"
-                      >
-                        <Trash2 size={11} />
-                      </button>
-                    </div>
-                  </div>
-
-                  <p
-                    className="text-[11px] truncate mt-1"
-                    style={{ color: 'var(--text-muted)' }}
+                return (
+                  <div
+                    key={name}
+                    className="rounded-xl transition-colors"
+                    style={{
+                      background: isHoveredForDrop ? 'var(--bg-alt)' : 'transparent',
+                      border: isHoveredForDrop
+                        ? '1px dashed var(--border-strong)'
+                        : '1px solid transparent',
+                    }}
+                    onDragOver={(e) => {
+                      if (!dragNoteId) return;
+                      e.preventDefault();
+                      setDropTarget(null);
+                      setDragHoverGroup(name);
+                    }}
+                    onDragLeave={(e) => {
+                      if (!e.currentTarget.contains(e.relatedTarget as Node)) {
+                        setDragHoverGroup((curr) => (curr === name ? null : curr));
+                      }
+                    }}
+                    onDrop={(e) => handleBucketDrop(e, name, items.length)}
                   >
-                    {previewText || 'Empty note...'}
-                  </p>
-
-                  <div className="flex items-center justify-between gap-2 mt-1.5">
-                    <div className="flex items-center gap-1 min-w-0 overflow-hidden">
-                      {(note.tags || []).slice(0, 2).map((tag) => (
+                    <div className="group/hdr flex items-center justify-between gap-1 px-1.5 py-1">
+                      <button
+                        type="button"
+                        onClick={() => toggleGroupCollapsed(name)}
+                        className="flex items-center gap-1.5 min-w-0 flex-1 text-left cursor-pointer"
+                        style={{ color: 'var(--text)' }}
+                      >
+                        {isCollapsed ? (
+                          <ChevronRight size={12} style={{ color: 'var(--text-muted)' }} className="shrink-0" />
+                        ) : (
+                          <ChevronDown size={12} style={{ color: 'var(--text-muted)' }} className="shrink-0" />
+                        )}
+                        <Folder size={12} style={{ color: 'var(--text-muted)' }} className="shrink-0" />
+                        {editingGroupName === name ? (
+                          <input
+                            ref={editGroupInputRef}
+                            type="text"
+                            value={editGroupValue}
+                            onChange={(e) => setEditGroupValue(e.target.value)}
+                            onBlur={saveGroupRename}
+                            onKeyDown={(e) => {
+                              if (e.key === 'Enter') {
+                                e.preventDefault();
+                                saveGroupRename();
+                              } else if (e.key === 'Escape') {
+                                setEditingGroupName(null);
+                                setEditGroupValue('');
+                              }
+                            }}
+                            onClick={(e) => e.stopPropagation()}
+                            className="flex-1 min-w-0 bg-transparent text-[11px] font-semibold outline-none border-b"
+                            style={{ color: 'var(--text)', borderColor: 'var(--border-strong)' }}
+                          />
+                        ) : (
+                          <span className="text-[11px] font-semibold truncate">{name}</span>
+                        )}
                         <span
-                          key={tag}
-                          className="text-[10px] px-1.5 py-0.2 rounded truncate"
+                          className="text-[10px] px-1.5 rounded-full shrink-0"
                           style={{ background: 'var(--bg-alt)', color: 'var(--text-muted)' }}
                         >
-                          #{tag}
+                          {items.length}
                         </span>
-                      ))}
+                      </button>
+
+                      <div className="flex items-center gap-0.5 opacity-100 md:opacity-0 md:group-hover/hdr:opacity-100 transition-opacity shrink-0">
+                        <button
+                          type="button"
+                          onClick={() => void handleNewNote(name)}
+                          className="p-1 rounded hover:opacity-80 cursor-pointer"
+                          style={{ color: 'var(--text-muted)' }}
+                          title={`New note inside ${name}`}
+                          aria-label={`Add note to ${name}`}
+                        >
+                          <Plus size={11} />
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setEditingGroupName(name);
+                            setEditGroupValue(name);
+                          }}
+                          className="p-1 rounded hover:opacity-80 cursor-pointer"
+                          style={{ color: 'var(--text-muted)' }}
+                          title="Rename group"
+                          aria-label={`Rename group ${name}`}
+                        >
+                          <Pencil size={11} />
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            if (
+                              items.length === 0 ||
+                              confirm(`Remove group "${name}"? Notes inside will move to Ungrouped.`)
+                            ) {
+                              deleteGroupAndSync(name);
+                            }
+                          }}
+                          className="p-1 rounded hover:opacity-80 cursor-pointer"
+                          style={{ color: 'var(--text-muted)' }}
+                          title="Delete group (keeps notes)"
+                          aria-label={`Delete group ${name}`}
+                        >
+                          <Trash2 size={11} />
+                        </button>
+                      </div>
                     </div>
+
+                    {!isCollapsed && (
+                      <div className="space-y-1 pl-2 pr-0.5 pb-1">
+                        {items.length === 0 ? (
+                          <p
+                            className="text-[11px] px-2.5 py-2 rounded-lg"
+                            style={{ color: 'var(--text-muted)' }}
+                          >
+                            Drag a note here or click +
+                          </p>
+                        ) : (
+                          items.map((note, idx) => renderNoteCard(note, name, idx, items.length))
+                        )}
+                      </div>
+                    )}
+                  </div>
+                );
+              })}
+
+              <div
+                className="rounded-xl transition-colors"
+                style={{
+                  background: dragHoverGroup === UNGROUPED_SENTINEL ? 'var(--bg-alt)' : 'transparent',
+                  border:
+                    dragHoverGroup === UNGROUPED_SENTINEL
+                      ? '1px dashed var(--border-strong)'
+                      : '1px solid transparent',
+                }}
+                onDragOver={(e) => {
+                  if (!dragNoteId) return;
+                  e.preventDefault();
+                  setDropTarget(null);
+                  setDragHoverGroup(UNGROUPED_SENTINEL);
+                }}
+                onDragLeave={(e) => {
+                  if (!e.currentTarget.contains(e.relatedTarget as Node)) {
+                    setDragHoverGroup((curr) => (curr === UNGROUPED_SENTINEL ? null : curr));
+                  }
+                }}
+                onDrop={(e) => handleBucketDrop(e, '', ungroupedNotes.length)}
+              >
+                {groupSections.length > 0 && (
+                  <div className="flex items-center justify-between px-2 py-1">
                     <span
-                      className="text-[10px] shrink-0 flex items-center gap-1"
+                      className="text-[10px] font-semibold uppercase tracking-wider"
                       style={{ color: 'var(--text-muted)' }}
                     >
-                      {isFloatingThis && (
-                        <span style={{ color: 'var(--accent)' }} title="Currently floating">
-                          ●
-                        </span>
-                      )}
-                      {formatRelativeTime(note.updatedAt)}
+                      Ungrouped
+                    </span>
+                    <span className="text-[10px]" style={{ color: 'var(--text-muted)' }}>
+                      {ungroupedNotes.length}
                     </span>
                   </div>
+                )}
+
+                <div className="space-y-1">
+                  {ungroupedNotes.length === 0 && groupSections.length > 0 ? (
+                    <p className="text-[11px] px-2.5 py-2" style={{ color: 'var(--text-muted)' }}>
+                      Drop here to ungroup
+                    </p>
+                  ) : (
+                    ungroupedNotes.map((note, idx) =>
+                      renderNoteCard(note, '', idx, ungroupedNotes.length)
+                    )
+                  )}
                 </div>
-              );
-            })
+              </div>
+            </>
           )}
         </div>
 
@@ -517,12 +1009,13 @@ export default function Sidebar() {
         >
           <span>
             {notes.length} note{notes.length !== 1 ? 's' : ''}
+            {groups.length > 0 ? ` · ${groups.length} group${groups.length !== 1 ? 's' : ''}` : ''}
           </span>
           <button
             type="button"
             onClick={() => setWorkspaceModalOpen(true)}
             className="font-medium hover:underline cursor-pointer"
-            style={{ color: 'var(--accent)' }}
+            style={{ color: 'var(--text)' }}
           >
             {isCloudMode ? 'Workspace settings' : 'Access anywhere'}
           </button>

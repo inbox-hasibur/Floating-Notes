@@ -6,6 +6,8 @@ export interface SerializedCloudNote {
   content: string;
   tags: string[];
   color: string;
+  group: string;
+  sortOrder: number;
   isPinned: boolean;
   updatedAt: number;
   expiresAt?: number | null;
@@ -44,9 +46,26 @@ export function serializeNote(doc: Record<string, unknown>): SerializedCloudNote
     content: typeof doc.content === 'string' ? doc.content : '',
     tags: Array.isArray(doc.tags) ? doc.tags.filter((t): t is string => typeof t === 'string') : [],
     color: typeof doc.color === 'string' ? doc.color : 'default',
+    group: typeof doc.group === 'string' ? doc.group.trim() : '',
+    sortOrder: typeof doc.sortOrder === 'number' && Number.isFinite(doc.sortOrder) ? doc.sortOrder : 0,
     isPinned: Boolean(doc.isPinned),
     updatedAt: Number.isFinite(updatedAt) ? updatedAt : Date.now(),
     ...(expiresAt && Number.isFinite(expiresAt) ? { expiresAt } : {}),
+  };
+}
+
+/**
+ * Normalize and sanitize fields for creating a note across User, Keyword, and Temp endpoints.
+ */
+export function extractNoteCreateFields(item: Record<string, unknown>) {
+  return {
+    title: typeof item.title === 'string' && item.title.trim() ? item.title.trim() : 'Untitled',
+    content: typeof item.content === 'string' ? item.content : '',
+    tags: Array.isArray(item.tags) ? item.tags.filter((t): t is string => typeof t === 'string').slice(0, 12) : [],
+    color: typeof item.color === 'string' ? item.color : 'default',
+    group: typeof item.group === 'string' ? item.group.trim().slice(0, 40) : '',
+    sortOrder: typeof item.sortOrder === 'number' && Number.isFinite(item.sortOrder) ? item.sortOrder : 0,
+    isPinned: Boolean(item.isPinned),
   };
 }
 
@@ -69,6 +88,12 @@ export function buildNotePatch(body: Record<string, unknown>): Record<string, un
   }
   if (typeof body.color === 'string') {
     patch.color = body.color;
+  }
+  if (typeof body.group === 'string') {
+    patch.group = body.group.trim().slice(0, 40);
+  }
+  if (typeof body.sortOrder === 'number' && Number.isFinite(body.sortOrder)) {
+    patch.sortOrder = body.sortOrder;
   }
   if (typeof body.isPinned === 'boolean') {
     patch.isPinned = body.isPinned;

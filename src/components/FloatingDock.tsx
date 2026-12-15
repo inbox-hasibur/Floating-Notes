@@ -272,10 +272,10 @@ export default function FloatingDock() {
           <button
             type="button"
             onClick={handleRepinFromPopup}
-            className="hidden sm:inline-flex items-center gap-1 px-2 py-1.5 rounded-lg text-xs font-medium transition-colors cursor-pointer shrink-0 animate-pulse"
+            className="hidden sm:inline-flex items-center gap-1 px-2 py-1.5 rounded-lg text-xs font-medium transition-opacity cursor-pointer shrink-0 animate-pulse"
             style={{
-              background: 'var(--accent)',
-              color: '#fff',
+              background: 'var(--text)',
+              color: 'var(--bg)',
             }}
             title="Pin the unpinned floating note back Always-on-Top"
           >
@@ -291,9 +291,9 @@ export default function FloatingDock() {
           style={
             isCurrentlyFloating
               ? {
-                  background: 'var(--accent-soft)',
-                  color: 'var(--accent)',
-                  border: '1px solid color-mix(in srgb, var(--accent) 40%, transparent)',
+                  background: 'var(--text)',
+                  color: 'var(--bg)',
+                  border: '1px solid var(--text)',
                 }
               : {
                   background: 'var(--bg-alt)',

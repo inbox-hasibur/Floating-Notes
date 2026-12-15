@@ -187,7 +187,7 @@ function FloatingMiniPadInner() {
 
   if (!activeNote) return null;
 
-  const accentHex = getNoteAccentHex(activeNote.color) || 'var(--accent)';
+  const accentHex = getNoteAccentHex(activeNote.color);
 
   const handleImagePick = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
@@ -270,7 +270,7 @@ function FloatingMiniPadInner() {
       >
         <div className="flex items-center gap-1.5 min-w-0 flex-1">
           <GripHorizontal size={13} style={{ color: 'var(--text-muted)' }} className="shrink-0" />
-          <span className="w-2 h-2 rounded-full shrink-0" style={{ background: accentHex }} />
+          {accentHex && <span className="w-2 h-2 rounded-full shrink-0" style={{ background: accentHex }} />}
           <input
             type="text"
             value={activeNote.title}
@@ -289,8 +289,8 @@ function FloatingMiniPadInner() {
                   onClick={handleToggleMobilePip}
                   className="p-1 rounded cursor-pointer"
                   style={{
-                    background: videoPipActive ? 'var(--accent-soft)' : 'transparent',
-                    color: videoPipActive ? 'var(--accent)' : 'var(--text-muted)',
+                    background: videoPipActive ? 'var(--text)' : 'transparent',
+                    color: videoPipActive ? 'var(--bg)' : 'var(--text-muted)',
                   }}
                   title="Pin read-only note over other mobile apps (Video PiP)"
                   aria-label="Pin over other apps"
@@ -303,8 +303,9 @@ function FloatingMiniPadInner() {
                 onClick={() => setShowToolbar((v) => !v)}
                 className="p-1 rounded cursor-pointer"
                 style={{
-                  background: showToolbar ? 'var(--accent-soft)' : 'transparent',
-                  color: showToolbar ? 'var(--accent)' : 'var(--text-muted)',
+                  background: showToolbar ? 'var(--bg-alt)' : 'transparent',
+                  color: showToolbar ? 'var(--text)' : 'var(--text-muted)',
+                  border: showToolbar ? '1px solid var(--border-strong)' : '1px solid transparent',
                 }}
                 title="Toggle formatting toolbar"
               >
@@ -314,7 +315,7 @@ function FloatingMiniPadInner() {
                 type="button"
                 onClick={handleCopyMd}
                 className="p-1 rounded cursor-pointer"
-                style={{ color: copied ? 'var(--success)' : 'var(--text-muted)' }}
+                style={{ color: copied ? 'var(--text)' : 'var(--text-muted)' }}
                 title="Copy as Markdown"
               >
                 {copied ? <Check size={11.5} /> : <Copy size={11.5} />}

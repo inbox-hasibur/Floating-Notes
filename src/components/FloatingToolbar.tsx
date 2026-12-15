@@ -60,8 +60,8 @@ export default function FloatingToolbar({
           aria-label={item.label}
           className="p-1.5 rounded-md transition-colors cursor-pointer shrink-0"
           style={{
-            background: item.active ? 'var(--accent)' : 'transparent',
-            color: item.active ? '#ffffff' : 'var(--toolbar-btn)',
+            background: item.active ? 'var(--text)' : 'transparent',
+            color: item.active ? 'var(--bg)' : 'var(--toolbar-btn)',
           }}
         >
           {item.icon}

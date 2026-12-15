@@ -1,4 +1,4 @@
-import { isSyncedCloudId, Note, useNoteStore } from '@/store/useNoteStore';
+import { compareNotesOrder, isSyncedCloudId, Note, useNoteStore } from '@/store/useNoteStore';
 import { broadcastSyncEvent } from './floating';
 import {
   clearKeywordSession,
@@ -41,6 +41,8 @@ export async function createAndSyncNote(initial?: Partial<Note>): Promise<Note> 
       content: created.content,
       tags: created.tags,
       color: created.color,
+      group: created.group || '',
+      sortOrder: created.sortOrder ?? 0,
       isPinned: created.isPinned,
     },
     target.mode,
@@ -97,6 +99,8 @@ export function updateAndSyncNote(id: string, updates: Partial<Note>, immediate 
           content: note.content,
           tags: note.tags,
           color: note.color,
+          group: note.group || '',
+          sortOrder: note.sortOrder ?? 0,
           isPinned: note.isPinned,
         },
         currentTarget.mode,
@@ -112,6 +116,8 @@ export function updateAndSyncNote(id: string, updates: Partial<Note>, immediate 
             content: note.content,
             tags: note.tags,
             color: note.color,
+            group: note.group || '',
+            sortOrder: note.sortOrder ?? 0,
             isPinned: note.isPinned,
           },
           'temp'
@@ -129,6 +135,8 @@ export function updateAndSyncNote(id: string, updates: Partial<Note>, immediate 
           content: note.content,
           tags: note.tags,
           color: note.color,
+          group: note.group || '',
+          sortOrder: note.sortOrder ?? 0,
           isPinned: note.isPinned,
         },
         currentTarget.mode,
@@ -176,6 +184,57 @@ export async function deleteAndSyncNote(id: string): Promise<void> {
   }
 }
 
+async function flushGroupOrderBatch(modifiedNotes: Note[]): Promise<void> {
+  if (modifiedNotes.length === 0) return;
+  const target = getSyncTarget();
+  const synced = modifiedNotes.filter((n) => isSyncedCloudId(n.id));
+  if (synced.length === 0) return;
+
+  if (target.mode !== 'temp') {
+    useNoteStore.getState().setSyncStatus('syncing');
+  }
+
+  await Promise.all(
+    synced.map((n) =>
+      updateCloudNote(
+        n.id,
+        { group: n.group || '', sortOrder: n.sortOrder ?? 0 },
+        target.mode,
+        target.keyword
+      )
+    )
+  );
+
+  if (target.mode !== 'temp') {
+    useNoteStore.getState().setSyncStatus('synced');
+  }
+}
+
+export function reorderNoteAndSync(
+  draggedId: string,
+  targetGroup: string,
+  rawTargetIndex: number
+): void {
+  const changed = useNoteStore.getState().reorderNote(draggedId, targetGroup, rawTargetIndex);
+  if (changed.length > 0) {
+    void flushGroupOrderBatch(changed);
+  }
+}
+
+export function renameGroupAndSync(oldName: string, newName: string): void {
+  const changed = useNoteStore.getState().renameGroup(oldName, newName);
+  if (changed.length > 0) {
+    void flushGroupOrderBatch(changed);
+  }
+}
+
+export function deleteGroupAndSync(name: string): void {
+  const changed = useNoteStore.getState().deleteGroup(name);
+  if (changed.length > 0) {
+    void flushGroupOrderBatch(changed);
+  }
+}
+
 /**
  * Silently restore/merge IP-scoped temporary notes on page load or new tab when in local guest mode.
  */
@@ -200,7 +259,7 @@ export async function hydrateGuestTempWorkspace(): Promise<void> {
     }
   }
 
-  const merged = Array.from(mergedMap.values()).sort((a, b) => b.updatedAt - a.updatedAt);
+  const merged = Array.from(mergedMap.values()).sort(compareNotesOrder);
   if (merged.length > 0) {
     latestStore.setNotes(merged);
   }
@@ -236,6 +295,7 @@ export async function connectKeywordWorkspace(
   }
 
   store.setWorkspace('keyword', sessionRes.keyword);
+  store.setGroups([]);
   store.setNotes(notesRes.notes);
   store.setSyncStatus('synced');
   return { ok: true, count: notesRes.notes.length };
@@ -265,6 +325,7 @@ export async function connectAccountWorkspace(
   }
 
   store.setWorkspace('account');
+  store.setGroups([]);
   store.setNotes(notesRes.notes);
   store.setSyncStatus('synced');
   return { ok: true, count: notesRes.notes.length };
@@ -278,6 +339,7 @@ export async function disconnectToLocalWorkspace(clearVisibleNotes = true): Prom
   const store = useNoteStore.getState();
   store.setWorkspace('local');
   if (clearVisibleNotes) {
+    store.setGroups([]);
     store.setNotes([], null);
   }
   store.setSyncStatus('idle');

@@ -9,6 +9,8 @@ export interface CloudNote {
   content: string;
   tags: string[];
   color: string;
+  group?: string;
+  sortOrder?: number;
   isPinned?: boolean;
   updatedAt: number | string;
   expiresAt?: number | string | null;
@@ -38,6 +40,8 @@ function normalizeCloudNote(raw: CloudNote): Note {
     content: raw.content || '',
     tags: Array.isArray(raw.tags) ? raw.tags : [],
     color,
+    group: typeof raw.group === 'string' ? raw.group.trim() : '',
+    sortOrder: typeof raw.sortOrder === 'number' && Number.isFinite(raw.sortOrder) ? raw.sortOrder : 0,
     isPinned: Boolean(raw.isPinned),
     updatedAt: Number.isFinite(updatedAt) ? updatedAt : Date.now(),
     ...(expiresAt && Number.isFinite(expiresAt) ? { expiresAt } : {}),
@@ -140,6 +144,8 @@ export async function pushLocalNotesToWorkspace(
             content: n.content || '',
             tags: n.tags || [],
             color: n.color || 'default',
+            group: n.group || '',
+            sortOrder: n.sortOrder ?? 0,
             isPinned: Boolean(n.isPinned),
           })),
         }),
@@ -160,7 +166,7 @@ export async function pushLocalNotesToWorkspace(
  * Create a single note in the active cloud workspace.
  */
 export async function createCloudNote(
-  note: Pick<Note, 'title' | 'content' | 'tags' | 'color' | 'isPinned'>,
+  note: Pick<Note, 'title' | 'content' | 'tags' | 'color' | 'group' | 'sortOrder' | 'isPinned'>,
   mode: CloudMode,
   keyword?: string
 ): Promise<Note | null> {
@@ -183,7 +189,7 @@ export async function createCloudNote(
  */
 export async function updateCloudNote(
   id: string,
-  updates: Partial<Pick<Note, 'title' | 'content' | 'tags' | 'color' | 'isPinned'>>,
+  updates: Partial<Pick<Note, 'title' | 'content' | 'tags' | 'color' | 'group' | 'sortOrder' | 'isPinned'>>,
   mode: CloudMode,
   keyword?: string
 ): Promise<Note | null> {

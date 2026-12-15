@@ -165,7 +165,7 @@ function WorkspaceModalInner() {
       >
         <div
           className="flex items-start justify-between gap-3 px-5 py-4 border-b shrink-0"
-          style={{ background: 'var(--bg-sidebar)', borderColor: 'var(--border)' }}
+          style={{ background: 'var(--bg-card)', borderColor: 'var(--border)' }}
         >
           <div>
             <h2 className="text-base font-semibold tracking-tight">Access & Sync Notes</h2>
@@ -176,11 +176,15 @@ function WorkspaceModalInner() {
           <button
             type="button"
             onClick={() => setWorkspaceModalOpen(false)}
-            className="p-1.5 rounded-lg hover:opacity-80 cursor-pointer"
-            style={{ color: 'var(--text-muted)' }}
+            className="p-1.5 rounded-lg hover:opacity-80 cursor-pointer transition-colors"
+            style={{
+              color: 'var(--text-muted)',
+              background: 'var(--bg-alt)',
+              border: '1px solid var(--border)',
+            }}
             aria-label="Close modal"
           >
-            <X size={16} />
+            <X size={15} />
           </button>
         </div>
 
@@ -190,7 +194,7 @@ function WorkspaceModalInner() {
               className="mx-5 mt-4 px-3.5 py-2.5 rounded-xl flex items-center justify-between gap-3 text-xs"
               style={{
                 background: 'var(--bg-alt)',
-                border: '1px solid var(--border)',
+                border: '1px solid var(--border-strong)',
               }}
             >
               <div className="min-w-0">
@@ -209,11 +213,11 @@ function WorkspaceModalInner() {
                 type="button"
                 disabled={busy}
                 onClick={handleDisconnect}
-                className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-[11px] font-medium cursor-pointer shrink-0"
+                className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-[11px] font-medium cursor-pointer shrink-0 hover:opacity-85"
                 style={{
                   background: 'var(--bg-card)',
-                  border: '1px solid var(--border)',
-                  color: 'var(--danger)',
+                  border: '1px solid var(--border-strong)',
+                  color: 'var(--text)',
                 }}
               >
                 <LogOut size={12} />
@@ -222,11 +226,14 @@ function WorkspaceModalInner() {
             </div>
           )}
 
-          {/* 3 Clean Access Tabs */}
+          {/* 3 Clean Monochromatic Segmented Access Tabs */}
           <div className="px-5 pt-4">
             <div
               className="grid grid-cols-3 gap-1 p-1 rounded-xl"
-              style={{ background: 'var(--bg-alt)' }}
+              style={{
+                background: 'var(--bg)',
+                border: '1px solid var(--border)',
+              }}
             >
               {[
                 { id: 'keyword' as const, label: 'Keyword', sub: 'No Password', icon: <KeyRound size={14} /> },
@@ -246,18 +253,25 @@ function WorkspaceModalInner() {
                     style={
                       active
                         ? {
-                            background: 'var(--bg-card)',
-                            color: 'var(--text)',
-                            boxShadow: '0 1px 3px var(--popup-shadow)',
+                            background: 'var(--text)',
+                            color: 'var(--bg)',
+                            boxShadow: '0 2px 6px var(--popup-shadow)',
                           }
-                        : { color: 'var(--text-muted)' }
+                        : {
+                            color: 'var(--text-muted)',
+                          }
                     }
                   >
-                    <span className="flex items-center gap-1.5">
+                    <span className="flex items-center gap-1.5 font-semibold">
                       {item.icon}
                       {item.label}
                     </span>
-                    <span className="text-[10px] opacity-75">{item.sub}</span>
+                    <span
+                      className="text-[10px]"
+                      style={{ opacity: active ? 0.85 : 0.7 }}
+                    >
+                      {item.sub}
+                    </span>
                   </button>
                 );
               })}
@@ -267,17 +281,18 @@ function WorkspaceModalInner() {
           <div className="p-5 space-y-4">
             {hasLocalNotesToMerge && (
               <label
-                className="flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs cursor-pointer"
+                className="flex items-center gap-2.5 px-3 py-2.5 rounded-xl text-xs cursor-pointer"
                 style={{
-                  background: 'var(--accent-soft)',
-                  border: '1px solid color-mix(in srgb, var(--accent) 25%, transparent)',
+                  background: 'var(--bg-alt)',
+                  border: '1px solid var(--border)',
+                  color: 'var(--text)',
                 }}
               >
                 <input
                   type="checkbox"
                   checked={mergeLocal}
                   onChange={(e) => setMergeLocal(e.target.checked)}
-                  className="accent-blue-600"
+                  style={{ accentColor: 'var(--text)' }}
                 />
                 <span>
                   Bring my <strong>{notes.length}</strong> temporary note
@@ -296,8 +311,12 @@ function WorkspaceModalInner() {
                     <button
                       type="button"
                       onClick={() => setKeywordInput(generateKeywordSuggestion())}
-                      className="inline-flex items-center gap-1 text-[11px] font-medium cursor-pointer hover:underline"
-                      style={{ color: 'var(--accent)' }}
+                      className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[11px] font-medium cursor-pointer hover:opacity-85 transition-opacity"
+                      style={{
+                        background: 'var(--bg-alt)',
+                        border: '1px solid var(--border)',
+                        color: 'var(--text)',
+                      }}
                     >
                       <Sparkles size={11} />
                       Suggest unique keyword
@@ -330,15 +349,11 @@ function WorkspaceModalInner() {
                   <div className="flex items-center justify-between gap-2 mt-1.5 text-[11px]">
                     <span style={{ color: 'var(--text-muted)' }}>{strength.hint}</span>
                     <span
-                      className="px-1.5 py-0.5 rounded font-semibold uppercase text-[10px] shrink-0"
+                      className="px-2 py-0.5 rounded-md font-semibold uppercase text-[10px] shrink-0 tracking-wide"
                       style={{
-                        color:
-                          strength.level === 'strong'
-                            ? 'var(--success)'
-                            : strength.level === 'fair'
-                              ? 'var(--warn)'
-                              : 'var(--danger)',
+                        color: strength.level === 'strong' ? 'var(--text)' : 'var(--text-muted)',
                         background: 'var(--bg-alt)',
+                        border: '1px solid var(--border)',
                       }}
                     >
                       {strength.level}
@@ -349,13 +364,13 @@ function WorkspaceModalInner() {
                 <div
                   className="flex items-start gap-2.5 p-3 rounded-xl text-xs leading-relaxed"
                   style={{
-                    background: 'color-mix(in srgb, var(--warn) 10%, transparent)',
-                    border: '1px solid color-mix(in srgb, var(--warn) 30%, transparent)',
+                    background: 'var(--bg-alt)',
+                    border: '1px solid var(--border)',
                   }}
                 >
-                  <ShieldAlert size={16} style={{ color: 'var(--warn)' }} className="shrink-0 mt-0.5" />
+                  <ShieldAlert size={16} style={{ color: 'var(--text)' }} className="shrink-0 mt-0.5" />
                   <div>
-                    <strong className="block font-semibold mb-0.5">
+                    <strong className="block font-semibold mb-0.5" style={{ color: 'var(--text)' }}>
                       For everyday notes only (No Password)
                     </strong>
                     <span style={{ color: 'var(--text-muted)' }}>
@@ -391,8 +406,8 @@ function WorkspaceModalInner() {
                 <button
                   type="submit"
                   disabled={busy}
-                  className="w-full flex items-center justify-center gap-2 py-2.5 rounded-xl text-sm font-semibold text-white transition-opacity disabled:opacity-60 cursor-pointer"
-                  style={{ background: 'var(--accent)' }}
+                  className="w-full flex items-center justify-center gap-2 py-2.5 rounded-xl text-sm font-semibold transition-opacity hover:opacity-90 disabled:opacity-60 cursor-pointer"
+                  style={{ background: 'var(--text)', color: 'var(--bg)' }}
                 >
                   {busy ? <Loader2 size={15} className="animate-spin" /> : <ArrowRight size={15} />}
                   Open Keyword Space
@@ -409,11 +424,15 @@ function WorkspaceModalInner() {
                       setIsRegister(false);
                       setError('');
                     }}
-                    className="px-3 py-1.5 rounded-lg font-medium cursor-pointer"
+                    className="px-3 py-1.5 rounded-lg font-medium cursor-pointer transition-colors"
                     style={
                       !isRegister
-                        ? { background: 'var(--accent-soft)', color: 'var(--accent)' }
-                        : { color: 'var(--text-muted)' }
+                        ? {
+                            background: 'var(--bg-alt)',
+                            color: 'var(--text)',
+                            border: '1px solid var(--border-strong)',
+                          }
+                        : { color: 'var(--text-muted)', border: '1px solid transparent' }
                     }
                   >
                     Login
@@ -424,11 +443,15 @@ function WorkspaceModalInner() {
                       setIsRegister(true);
                       setError('');
                     }}
-                    className="px-3 py-1.5 rounded-lg font-medium cursor-pointer"
+                    className="px-3 py-1.5 rounded-lg font-medium cursor-pointer transition-colors"
                     style={
                       isRegister
-                        ? { background: 'var(--accent-soft)', color: 'var(--accent)' }
-                        : { color: 'var(--text-muted)' }
+                        ? {
+                            background: 'var(--bg-alt)',
+                            color: 'var(--text)',
+                            border: '1px solid var(--border-strong)',
+                          }
+                        : { color: 'var(--text-muted)', border: '1px solid transparent' }
                     }
                   >
                     Create Account
@@ -491,8 +514,8 @@ function WorkspaceModalInner() {
                 <button
                   type="submit"
                   disabled={busy}
-                  className="w-full flex items-center justify-center gap-2 py-2.5 rounded-xl text-sm font-semibold text-white transition-opacity disabled:opacity-60 cursor-pointer"
-                  style={{ background: 'var(--accent)' }}
+                  className="w-full flex items-center justify-center gap-2 py-2.5 rounded-xl text-sm font-semibold transition-opacity hover:opacity-90 disabled:opacity-60 cursor-pointer"
+                  style={{ background: 'var(--text)', color: 'var(--bg)' }}
                 >
                   {busy && <Loader2 size={15} className="animate-spin" />}
                   {isRegister ? 'Register & Sync Notes' : 'Sign In with Email'}
@@ -504,7 +527,11 @@ function WorkspaceModalInner() {
               <div className="space-y-3.5 text-center py-2">
                 <div
                   className="p-3 rounded-xl text-xs text-left leading-relaxed"
-                  style={{ background: 'var(--bg-alt)', color: 'var(--text-muted)' }}
+                  style={{
+                    background: 'var(--bg-alt)',
+                    border: '1px solid var(--border)',
+                    color: 'var(--text-muted)',
+                  }}
                 >
                   <strong className="block mb-0.5" style={{ color: 'var(--text)' }}>
                     Private Google Sync
@@ -513,7 +540,14 @@ function WorkspaceModalInner() {
                 </div>
 
                 {googleAvailable === false ? (
-                  <p className="text-xs px-3 py-2 rounded-xl" style={{ background: 'var(--bg-alt)', color: 'var(--warn)' }}>
+                  <p
+                    className="text-xs px-3 py-2 rounded-xl"
+                    style={{
+                      background: 'var(--bg-alt)',
+                      border: '1px solid var(--border)',
+                      color: 'var(--text-muted)',
+                    }}
+                  >
                     Google OAuth is not configured on this server yet (set <code>GOOGLE_ID</code> and <code>GOOGLE_SECRET</code> in environment variables).
                   </p>
                 ) : (
@@ -521,9 +555,9 @@ function WorkspaceModalInner() {
                     type="button"
                     onClick={handleGoogleSignIn}
                     disabled={googleAvailable === null}
-                    className="w-full flex items-center justify-center gap-2.5 py-2.5 px-4 rounded-xl text-sm font-semibold transition-colors cursor-pointer"
+                    className="w-full flex items-center justify-center gap-2.5 py-2.5 px-4 rounded-xl text-sm font-semibold transition-opacity hover:opacity-90 cursor-pointer"
                     style={{
-                      background: 'var(--bg)',
+                      background: 'var(--bg-alt)',
                       border: '1px solid var(--border-strong)',
                       color: 'var(--text)',
                     }}

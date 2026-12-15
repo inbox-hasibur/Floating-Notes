@@ -19,7 +19,7 @@ import {
   handleRichPaste,
 } from '@/lib/editorExtensions';
 import { subscribeSyncEvents } from '@/lib/floating';
-import { createAndSyncNote, updateAndSyncNote } from '@/lib/workspaceActions';
+import { createAndSyncNote, reorderNoteAndSync, updateAndSyncNote } from '@/lib/workspaceActions';
 import FloatingDock from './FloatingDock';
 import {
   Bold,
@@ -37,7 +37,7 @@ import {
   Undo2,
   Redo2,
   Menu,
-  Pin,
+  Folder,
   Palette,
   Plus,
   KeyRound,
@@ -73,8 +73,8 @@ function EditorToolbar({
   if (!editor) return null;
 
   const btnStyle = (active: boolean) => ({
-    background: active ? 'var(--accent)' : 'transparent',
-    color: active ? '#ffffff' : 'var(--toolbar-btn)',
+    background: active ? 'var(--text)' : 'transparent',
+    color: active ? 'var(--bg)' : 'var(--toolbar-btn)',
   });
 
   const items = [
@@ -154,6 +154,7 @@ function EditorToolbar({
 export default function Editor() {
   const {
     notes,
+    groups,
     activeNoteId,
     floatingWindowOpen,
     workspaceMode,
@@ -404,7 +405,11 @@ export default function Editor() {
             <div className="text-center space-y-2">
               <span
                 className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-medium"
-                style={{ background: 'var(--accent-soft)', color: 'var(--accent)' }}
+                style={{
+                  background: 'var(--bg-alt)',
+                  color: 'var(--text)',
+                  border: '1px solid var(--border)',
+                }}
               >
                 <PictureInPicture2 size={13} />
                 Side-by-side floating workspace
@@ -421,8 +426,8 @@ export default function Editor() {
               <button
                 type="button"
                 onClick={() => void createAndSyncNote()}
-                className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-xl text-sm font-semibold text-white cursor-pointer transition-opacity hover:opacity-95"
-                style={{ background: 'var(--accent)' }}
+                className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-xl text-sm font-semibold cursor-pointer transition-opacity hover:opacity-90"
+                style={{ background: 'var(--text)', color: 'var(--bg)' }}
               >
                 <Plus size={16} />
                 New Note
@@ -447,17 +452,17 @@ export default function Editor() {
                 className="p-4 rounded-2xl"
                 style={{ background: 'var(--bg-card)', border: '1px solid var(--border)' }}
               >
-                <PictureInPicture2 size={18} style={{ color: 'var(--accent)' }} />
+                <PictureInPicture2 size={18} style={{ color: 'var(--text)' }} />
                 <h3 className="text-xs font-semibold mt-2.5">Always On Top</h3>
                 <p className="text-[11px] mt-1 leading-relaxed" style={{ color: 'var(--text-muted)' }}>
-                  Float notes as a clean always-on-top window or bezelless in-app card.
+                  Float notes as a clean always-on-top window or unpinned window side-by-side.
                 </p>
               </div>
               <div
                 className="p-4 rounded-2xl"
                 style={{ background: 'var(--bg-card)', border: '1px solid var(--border)' }}
               >
-                <KeyRound size={18} style={{ color: 'var(--warn)' }} />
+                <KeyRound size={18} style={{ color: 'var(--text)' }} />
                 <h3 className="text-xs font-semibold mt-2.5">Keyword Access</h3>
                 <p className="text-[11px] mt-1 leading-relaxed" style={{ color: 'var(--text-muted)' }}>
                   Type a keyword with zero password for everyday notes anywhere, or use Email/Google.
@@ -467,7 +472,7 @@ export default function Editor() {
                 className="p-4 rounded-2xl"
                 style={{ background: 'var(--bg-card)', border: '1px solid var(--border)' }}
               >
-                <ShieldCheck size={18} style={{ color: 'var(--success)' }} />
+                <ShieldCheck size={18} style={{ color: 'var(--text)' }} />
                 <h3 className="text-xs font-semibold mt-2.5">Images, .md & LaTeX</h3>
                 <p className="text-[11px] mt-1 leading-relaxed" style={{ color: 'var(--text-muted)' }}>
                   Paste screenshots, import/edit Markdown, and render $LaTeX$ math live.
@@ -549,22 +554,6 @@ export default function Editor() {
               aria-label="Copy Markdown"
             >
               {copiedMd ? <Check size={15} /> : <Copy size={15} />}
-            </button>
-
-            <button
-              type="button"
-              onClick={() =>
-                updateAndSyncNote(activeNote.id, { isPinned: !activeNote.isPinned }, true)
-              }
-              className="p-2 sm:p-1.5 rounded-lg transition-colors cursor-pointer"
-              style={{
-                background: activeNote.isPinned ? 'var(--accent-soft)' : 'transparent',
-                color: activeNote.isPinned ? 'var(--accent)' : 'var(--text-muted)',
-              }}
-              title={activeNote.isPinned ? 'Unpin note' : 'Pin note to top'}
-              aria-label="Pin note"
-            >
-              <Pin size={15} />
             </button>
 
             <div className="relative">
@@ -691,7 +680,7 @@ export default function Editor() {
         <div
           className="px-4 sm:px-6 py-2 border-b flex items-center justify-between gap-2 text-[11px] shrink-0"
           style={{
-            background: 'color-mix(in srgb, var(--warn) 8%, transparent)',
+            background: 'var(--bg-alt)',
             borderColor: 'var(--border)',
             color: 'var(--text-muted)',
           }}
@@ -738,6 +727,38 @@ export default function Editor() {
           />
 
           <div className="flex items-center flex-wrap gap-1.5">
+            {groups.length > 0 && (
+              <label
+                className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-medium"
+                style={{
+                  background: 'var(--bg-alt)',
+                  color: 'var(--text-muted)',
+                  border: '1px solid var(--border)',
+                }}
+              >
+                <Folder size={10} />
+                <select
+                  aria-label="Note group"
+                  value={activeNote.group || ''}
+                  onChange={(e) => reorderNoteAndSync(activeNote.id, e.target.value, 0)}
+                  className="bg-transparent outline-none cursor-pointer text-[11px]"
+                  style={{ color: 'var(--text)' }}
+                >
+                  <option value="" style={{ background: 'var(--bg-card)', color: 'var(--text)' }}>
+                    Ungrouped
+                  </option>
+                  {groups.map((grp) => (
+                    <option
+                      key={grp}
+                      value={grp}
+                      style={{ background: 'var(--bg-card)', color: 'var(--text)' }}
+                    >
+                      {grp}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            )}
             {activeNote.tags.map((tag) => (
               <span
                 key={tag}

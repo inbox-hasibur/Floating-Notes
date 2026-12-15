@@ -51,15 +51,15 @@ Floating-Notes/
     │
     ├── components/
     │   ├── AuthProvider.tsx                   # Client NextAuth <SessionProvider refetchInterval={300}> wrapper
-    │   ├── Editor.tsx                         # Main writing canvas: Rich / Raw MD toggle, Image/LaTeX/Export, live PiP sync, welcome screen
+    │   ├── Editor.tsx                         # Main writing canvas: Rich / Raw MD toggle, group selector, Image/LaTeX/Export, live PiP sync
     │   ├── FloatingDock.tsx                   # Unified Float/Dock (Layers), Pin-on-top promotion & multi-window popup coordinator
     │   ├── FloatingMiniPad.tsx                # Mobile / popup-blocked interactive card + Canvas-to-Video PiP ("Pin Over Apps") trigger
     │   ├── FloatingPiPContent.tsx             # Single-layer Document PiP portal (inline title, hover Pin/T/Copy pills, 0ms sync)
-    │   ├── FloatingToolbar.tsx                # Shared compact formatting toolbar across PiP, /floating popup, and FloatingMiniPad
-    │   ├── Sidebar.tsx                        # Responsive drawer/rail: Access switcher, New Note, .md import, search, multi-window launch, pin/rename/delete
+    │   ├── FloatingToolbar.tsx                # Shared compact monochromatic formatting toolbar across PiP, /floating popup, and FloatingMiniPad
+    │   ├── Sidebar.tsx                        # Responsive drawer/rail: Access switcher, collapsible groups, drag-drop sorting, multi-window launch
     │   ├── ThemeProvider.tsx                  # Client next-themes provider (attribute="class", defaultTheme="dark", enableSystem=false)
     │   ├── WorkspaceCoordinator.tsx           # Hydrates Account, Keyword, or background IP guest notes on mount / session changes
-    │   └── WorkspaceModal.tsx                 # 3-tab Access modal: Keyword (No Password + privacy advisory), Email Login/Register, Google OAuth
+    │   └── WorkspaceModal.tsx                 # Monochromatic 3-tab Access modal: Keyword (No Password), Email Login/Register, Google OAuth
     │
     ├── lib/
     │   ├── auth.ts                            # Server getAuthOptions(), isGoogleAuthEnabled(), resolveAuthSecret()
@@ -83,11 +83,11 @@ Floating-Notes/
     │   └── workspaceActions.ts                # Unified imperative store+cloud actions (0ms Zustand updates + debounced remote sync + guest merge)
     │
     ├── models/
-    │   ├── Note.ts                            # Mongoose Note schema (ownerType: user|keyword|temp, userId, keywordHash, ipHash, expiresAt TTL)
+    │   ├── Note.ts                            # Mongoose Note schema (ownerType, userId, keywordHash, ipHash, group, sortOrder, expiresAt TTL)
     │   └── User.ts                            # Mongoose User schema (name, email unique/lowercase, password select:false, image, emailVerified)
     │
     ├── store/
-    │   └── useNoteStore.ts                    # Zustand partialized store ("floating-notes-storage"): notes[], activeNoteId, searchQuery, workspaceMode
+    │   └── useNoteStore.ts                    # Zustand partialized store ("floating-notes-storage"): notes[], groups[], collapsedGroups[], activeNoteId, searchQuery, workspaceMode
     │
     └── types/
         └── next-auth.d.ts                     # TypeScript augmentation adding `id: string` to `next-auth` Session['user']
@@ -254,11 +254,13 @@ flowchart TD
 
 ## 5. Module & Code-Level Logic Breakdown
 
-### 5.1 State, Live Sync & Guest IP Persistence (`useNoteStore.ts`, `workspaceActions.ts`, `WorkspaceCoordinator.tsx`)
+### 5.1 State, Grouping, Ordering & Guest IP Persistence (`useNoteStore.ts`, `workspaceActions.ts`, `WorkspaceCoordinator.tsx`)
 - **`WorkspaceMode`:** `'local' | 'keyword' | 'account'` (`local` is the seamless default guest mode).
+- **Groups & Custom Drag-and-Drop Order (`useNoteStore.ts`):** Stores `groups[]`, `collapsedGroups[]`, and per-note `group` + `sortOrder` (`compareNotesOrder` sorts by `sortOrder ASC`, then `updatedAt DESC`). `reorderNote(draggedId, targetGroup, rawTargetIndex)` computes clean `0..N-1` `sortOrder` values inside the target group (or Ungrouped `""`) and re-normalizes source buckets cleanly on cross-group moves.
 - **`workspaceActions.ts`:**
   - `getSyncTarget()`: returns `'account'` when signed in, `'keyword'` when keyword active, or `'temp'` (`/api/temp/notes`) silently when in guest `'local'` mode.
   - `updateAndSyncNote(id, updates, immediate = false)`: updates Zustand at **0ms** so floating windows and main editor reflect changes immediately, while debouncing remote `PUT`/`POST` (`800ms`). Recreates expired IP guest records silently on next edit.
+  - `reorderNoteAndSync()`, `renameGroupAndSync()`, `deleteGroupAndSync()`: apply 0ms store updates and flush `group` / `sortOrder` batch updates (`flushGroupOrderBatch`) to the active backend.
   - `hydrateGuestTempWorkspace()`: runs on load in `'local'` mode, merging non-expired `/api/temp/notes` entries by `id` (keeping newer `updatedAt`) with `localStorage`.
 
 ### 5.2 IP-Scoped Server Temp Store (`temp-server.ts`, `/api/temp/notes`)
@@ -316,3 +318,5 @@ Click "Float" in Editor (FloatingDock.tsx)
 | Add TipTap extension or toolbar button | `src/lib/editorExtensions.ts`, `src/components/Editor.tsx`, `src/components/FloatingToolbar.tsx`. |
 | Customize mobile Video PiP rendering | `drawNoteFrame()` / canvas dimensions in `src/lib/canvasPiP.ts`. |
 | Customize PiP or MiniPad layout | `src/lib/floating.ts`, `src/components/FloatingDock.tsx`, `src/components/FloatingPiPContent.tsx`, `src/components/FloatingMiniPad.tsx`, `src/app/floating/page.tsx`. |
+| Customize sidebar grouping or drag-sort behavior | `src/store/useNoteStore.ts`, `src/components/Sidebar.tsx`, `src/lib/workspaceActions.ts`, `src/lib/note-mapper.ts`, `src/models/Note.ts`. |
+| Restyle Access / Quick-Access modal | `src/components/WorkspaceModal.tsx` and tokens in `src/app/globals.css`. |

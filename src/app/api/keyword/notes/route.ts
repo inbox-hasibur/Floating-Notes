@@ -2,7 +2,7 @@ import { NextResponse } from 'next/server';
 import dbConnect from '@/lib/db/mongodb';
 import Note from '@/models/Note';
 import { resolveKeywordFromRequest } from '@/lib/keyword-server';
-import { buildNotePatch, isValidNoteId, serializeNote } from '@/lib/note-mapper';
+import { buildNotePatch, extractNoteCreateFields, isValidNoteId, serializeNote } from '@/lib/note-mapper';
 
 // GET /api/keyword/notes - fetch all notes in the active keyword space
 export async function GET(request: Request) {
@@ -17,7 +17,7 @@ export async function GET(request: Request) {
       ownerType: 'keyword',
       keywordHash: kw.keywordHash,
     })
-      .sort({ isPinned: -1, updatedAt: -1 })
+      .sort({ sortOrder: 1, updatedAt: -1 })
       .lean();
 
     return NextResponse.json({
@@ -45,13 +45,9 @@ export async function POST(request: Request) {
       const created = await Promise.all(
         body.notes.slice(0, 100).map((item: Record<string, unknown>) =>
           Note.create({
-            title: typeof item.title === 'string' && item.title.trim() ? item.title.trim() : 'Untitled',
-            content: typeof item.content === 'string' ? item.content : '',
+            ...extractNoteCreateFields(item),
             ownerType: 'keyword',
             keywordHash: kw.keywordHash,
-            tags: Array.isArray(item.tags) ? item.tags : [],
-            color: typeof item.color === 'string' ? item.color : 'default',
-            isPinned: Boolean(item.isPinned),
           })
         )
       );
@@ -62,13 +58,9 @@ export async function POST(request: Request) {
     }
 
     const created = await Note.create({
-      title: typeof body.title === 'string' && body.title.trim() ? body.title.trim() : 'Untitled',
-      content: typeof body.content === 'string' ? body.content : '',
+      ...extractNoteCreateFields(body),
       ownerType: 'keyword',
       keywordHash: kw.keywordHash,
-      tags: Array.isArray(body.tags) ? body.tags : [],
-      color: typeof body.color === 'string' ? body.color : 'default',
-      isPinned: Boolean(body.isPinned),
     });
 
     return NextResponse.json(
