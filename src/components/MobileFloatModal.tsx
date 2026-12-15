@@ -1,5 +1,7 @@
 'use client';
 
+import { useSyncExternalStore } from 'react';
+import { createPortal } from 'react-dom';
 import { useRouter } from 'next/navigation';
 import { promptPwaInstall, usePwaStatus } from '@/lib/pwa';
 import {
@@ -26,8 +28,13 @@ export default function MobileFloatModal({
 }: MobileFloatModalProps) {
   const router = useRouter();
   const { canInstall, isStandalone, platformHint } = usePwaStatus();
+  const mounted = useSyncExternalStore(
+    () => () => {},
+    () => true,
+    () => false
+  );
 
-  if (!open) return null;
+  if (!open || !mounted) return null;
 
   const manualInstallText =
     platformHint === 'ios'
@@ -41,13 +48,13 @@ export default function MobileFloatModal({
     router.push(`/floating?noteId=${encodeURIComponent(noteId)}&mobile=1`);
   };
 
-  return (
+  return createPortal(
     <div
-      className="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-3 sm:p-4 bg-black/65 backdrop-blur-xs"
+      className="fixed inset-0 z-[60] flex items-end sm:items-center justify-center p-3 sm:p-4 bg-black/65 backdrop-blur-xs"
       onClick={onClose}
     >
       <div
-        className="w-full max-w-md rounded-2xl shadow-2xl overflow-hidden"
+        className="w-full max-w-md max-h-[90dvh] overflow-y-auto rounded-2xl shadow-2xl"
         style={{
           background: 'var(--bg-card)',
           border: '1px solid var(--border-strong)',
@@ -208,6 +215,7 @@ export default function MobileFloatModal({
           </p>
         </div>
       </div>
-    </div>
+    </div>,
+    document.body
   );
 }

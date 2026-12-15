@@ -233,7 +233,7 @@ flowchart TD
 | `src/components/Sidebar.tsx` | `useNoteStore`, `exporter`, `floating`, `markdownHelper`, `noteColors`, `pwa`, `workspaceActions` | `next-auth/react`, `next-themes`, `File.text()` | `src/app/page.tsx` |
 | `src/components/Editor.tsx` | `useNoteStore`, `noteColors`, `exporter`, `imageHelper`, `markdownHelper`, `editorExtensions`, `floating`, `workspaceActions`, `FloatingDock`, `FontHeadingControls` | `@tiptap/react`, `navigator.clipboard`, `document.hasFocus()` | `src/app/page.tsx` |
 | `src/components/FloatingDock.tsx` | `useNoteStore`, `floating`, `FloatingPiPContent`, `MobileFloatModal` | `react-dom` (`createPortal`), `useSyncExternalStore`, `BroadcastChannel` | `src/components/Editor.tsx` |
-| `src/components/MobileFloatModal.tsx` | `pwa` | `next/navigation`, `usePwaStatus`, `promptPwaInstall` | `FloatingDock.tsx` |
+| `src/components/MobileFloatModal.tsx` | `pwa` | `react-dom` (`createPortal`), `next/navigation`, `usePwaStatus`, `promptPwaInstall` | `FloatingDock.tsx` |
 | `src/lib/pwa.ts` | None | `navigator.serviceWorker`, `beforeinstallprompt`, `matchMedia` | `Sidebar.tsx`, `MobileFloatModal.tsx` |
 | `src/components/FloatingPiPContent.tsx` | `useNoteStore`, `editorExtensions`, `exporter`, `imageHelper`, `noteColors`, `workspaceActions`, `FloatingToolbar` | `@tiptap/react`, `pipWindow.document.hasFocus()` | `FloatingDock.tsx` |
 | `src/components/FloatingMiniPad.tsx` | `useNoteStore`, `editorExtensions`, `exporter`, `imageHelper`, `noteColors`, `workspaceActions`, `FloatingToolbar` | `@tiptap/react`, `PointerEvent` drag/resize | `src/app/page.tsx` |
