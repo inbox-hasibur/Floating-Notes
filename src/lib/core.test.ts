@@ -147,6 +147,7 @@ describe('useNoteStore state actions', () => {
     useNoteStore.setState({
       notes: [],
       groups: [],
+      groupColors: {},
       collapsedGroups: [],
       activeNoteId: null,
       workspaceMode: 'local',
@@ -164,8 +165,12 @@ describe('useNoteStore state actions', () => {
       ['daily']
     );
 
-    const createdGroup = useNoteStore.getState().addGroup('Study');
+    const createdGroup = useNoteStore.getState().addGroup('Study', 'blue');
     assert.equal(createdGroup, 'Study');
+    assert.equal(useNoteStore.getState().groupColors.Study, 'blue');
+
+    useNoteStore.getState().setGroupColor('Study', 'violet');
+    assert.equal(useNoteStore.getState().groupColors.Study, 'violet');
 
     const moved = useNoteStore.getState().reorderNote(first.id, 'Study', 0);
     assert.equal(moved.find((n) => n.id === first.id)?.group, 'Study');
@@ -173,12 +178,15 @@ describe('useNoteStore state actions', () => {
 
     useNoteStore.getState().renameGroup('Study', 'Research');
     assert.equal(useNoteStore.getState().groups.includes('Research'), true);
+    assert.equal(useNoteStore.getState().groupColors.Research, 'violet');
+    assert.equal('Study' in useNoteStore.getState().groupColors, false);
     assert.equal(
       useNoteStore.getState().notes.find((n) => n.id === first.id)?.group,
       'Research'
     );
 
     useNoteStore.getState().deleteGroup('Research');
+    assert.equal('Research' in useNoteStore.getState().groupColors, false);
     assert.equal(
       useNoteStore.getState().notes.find((n) => n.id === first.id)?.group,
       ''

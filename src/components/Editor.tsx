@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { useEditor, EditorContent, type Editor as TipTapEditor } from '@tiptap/react';
 import { useNoteStore } from '@/store/useNoteStore';
-import { NOTE_COLORS } from '@/lib/noteColors';
+import { NOTE_COLORS, getNoteAccentHex } from '@/lib/noteColors';
 import {
   exportAsMarkdown,
   exportAsPlainText,
@@ -155,11 +155,13 @@ export default function Editor() {
   const {
     notes,
     groups,
+    groupColors,
     activeNoteId,
     floatingWindowOpen,
     workspaceMode,
     activeKeyword,
     syncStatus,
+    addGroup,
     setMobileSidebarOpen,
     setWorkspaceModalOpen,
   } = useNoteStore();
@@ -174,6 +176,8 @@ export default function Editor() {
   const [showExportMenu, setShowExportMenu] = useState(false);
   const [showColorMenu, setShowColorMenu] = useState(false);
   const [tagDraft, setTagDraft] = useState('');
+  const [creatingGroup, setCreatingGroup] = useState(false);
+  const [groupDraft, setGroupDraft] = useState('');
   const [keywordBannerDismissed, setKeywordBannerDismissed] = useState(false);
   const [markdownMode, setMarkdownMode] = useState(false);
   const [markdownNoteId, setMarkdownNoteId] = useState<string | null>(null);
@@ -727,20 +731,78 @@ export default function Editor() {
           />
 
           <div className="flex items-center flex-wrap gap-1.5">
-            {groups.length > 0 && (
+            {creatingGroup ? (
+              <form
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  const created = addGroup(groupDraft);
+                  if (created) {
+                    reorderNoteAndSync(activeNote.id, created, 0);
+                  }
+                  setCreatingGroup(false);
+                  setGroupDraft('');
+                }}
+                className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px]"
+                style={{
+                  background: 'var(--bg-alt)',
+                  border: '1px solid var(--border-strong)',
+                }}
+              >
+                <Folder size={10} style={{ color: 'var(--text-muted)' }} />
+                <input
+                  type="text"
+                  autoFocus
+                  value={groupDraft}
+                  onChange={(e) => setGroupDraft(e.target.value)}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Escape') {
+                      setCreatingGroup(false);
+                      setGroupDraft('');
+                    }
+                  }}
+                  onBlur={() => {
+                    if (!groupDraft.trim()) setCreatingGroup(false);
+                  }}
+                  placeholder="Name group..."
+                  maxLength={40}
+                  className="bg-transparent outline-none w-24 text-[11px]"
+                  style={{ color: 'var(--text)' }}
+                />
+                <button
+                  type="submit"
+                  className="font-semibold cursor-pointer"
+                  style={{ color: 'var(--text)' }}
+                >
+                  Save
+                </button>
+              </form>
+            ) : (
               <label
-                className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-medium"
+                className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-[11px] font-medium"
                 style={{
                   background: 'var(--bg-alt)',
                   color: 'var(--text-muted)',
                   border: '1px solid var(--border)',
                 }}
               >
-                <Folder size={10} />
+                {activeNote.group && getNoteAccentHex(groupColors[activeNote.group]) ? (
+                  <span
+                    className="w-2 h-2 rounded-full shrink-0"
+                    style={{ background: getNoteAccentHex(groupColors[activeNote.group])! }}
+                  />
+                ) : (
+                  <Folder size={10} />
+                )}
                 <select
                   aria-label="Note group"
                   value={activeNote.group || ''}
-                  onChange={(e) => reorderNoteAndSync(activeNote.id, e.target.value, 0)}
+                  onChange={(e) => {
+                    if (e.target.value === '__NEW_GROUP__') {
+                      setCreatingGroup(true);
+                    } else {
+                      reorderNoteAndSync(activeNote.id, e.target.value, 0);
+                    }
+                  }}
                   className="bg-transparent outline-none cursor-pointer text-[11px]"
                   style={{ color: 'var(--text)' }}
                 >
@@ -756,6 +818,9 @@ export default function Editor() {
                       {grp}
                     </option>
                   ))}
+                  <option value="__NEW_GROUP__" style={{ background: 'var(--bg-card)', color: 'var(--text)' }}>
+                    + New group...
+                  </option>
                 </select>
               </label>
             )}

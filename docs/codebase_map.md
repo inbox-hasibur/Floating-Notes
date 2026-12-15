@@ -56,7 +56,7 @@ Floating-Notes/
     │   ├── FloatingMiniPad.tsx                # Mobile / popup-blocked interactive card + Canvas-to-Video PiP ("Pin Over Apps") trigger
     │   ├── FloatingPiPContent.tsx             # Single-layer Document PiP portal (inline title, hover Pin/T/Copy pills, 0ms sync)
     │   ├── FloatingToolbar.tsx                # Shared compact monochromatic formatting toolbar across PiP, /floating popup, and FloatingMiniPad
-    │   ├── Sidebar.tsx                        # Responsive drawer/rail: Access switcher, collapsible groups, drag-drop sorting, multi-window launch
+    │   ├── Sidebar.tsx                        # Responsive drawer/rail: Edge-style named/colored group pills, right-click & drag-drop sorting, multi-window launch
     │   ├── ThemeProvider.tsx                  # Client next-themes provider (attribute="class", defaultTheme="dark", enableSystem=false)
     │   ├── WorkspaceCoordinator.tsx           # Hydrates Account, Keyword, or background IP guest notes on mount / session changes
     │   └── WorkspaceModal.tsx                 # Monochromatic 3-tab Access modal: Keyword (No Password), Email Login/Register, Google OAuth
@@ -87,7 +87,7 @@ Floating-Notes/
     │   └── User.ts                            # Mongoose User schema (name, email unique/lowercase, password select:false, image, emailVerified)
     │
     ├── store/
-    │   └── useNoteStore.ts                    # Zustand partialized store ("floating-notes-storage"): notes[], groups[], collapsedGroups[], activeNoteId, searchQuery, workspaceMode
+    │   └── useNoteStore.ts                    # Zustand partialized store ("floating-notes-storage"): notes[], groups[], groupColors{}, collapsedGroups[], activeNoteId, searchQuery, workspaceMode
     │
     └── types/
         └── next-auth.d.ts                     # TypeScript augmentation adding `id: string` to `next-auth` Session['user']
@@ -256,7 +256,7 @@ flowchart TD
 
 ### 5.1 State, Grouping, Ordering & Guest IP Persistence (`useNoteStore.ts`, `workspaceActions.ts`, `WorkspaceCoordinator.tsx`)
 - **`WorkspaceMode`:** `'local' | 'keyword' | 'account'` (`local` is the seamless default guest mode).
-- **Groups & Custom Drag-and-Drop Order (`useNoteStore.ts`):** Stores `groups[]`, `collapsedGroups[]`, and per-note `group` + `sortOrder` (`compareNotesOrder` sorts by `sortOrder ASC`, then `updatedAt DESC`). `reorderNote(draggedId, targetGroup, rawTargetIndex)` computes clean `0..N-1` `sortOrder` values inside the target group (or Ungrouped `""`) and re-normalizes source buckets cleanly on cross-group moves.
+- **Groups & Custom Drag-and-Drop Order (`useNoteStore.ts`):** Stores `groups[]`, `groupColors{}` (Edge-style capsule tint + left group rail color per group), `collapsedGroups[]`, and per-note `group` + `sortOrder` (`compareNotesOrder` sorts by `sortOrder ASC`, then `updatedAt DESC`). `reorderNote(draggedId, targetGroup, rawTargetIndex)` computes clean `0..N-1` `sortOrder` values inside the target group (or Ungrouped `""`) and re-normalizes source buckets cleanly on cross-group moves.
 - **`workspaceActions.ts`:**
   - `getSyncTarget()`: returns `'account'` when signed in, `'keyword'` when keyword active, or `'temp'` (`/api/temp/notes`) silently when in guest `'local'` mode.
   - `updateAndSyncNote(id, updates, immediate = false)`: updates Zustand at **0ms** so floating windows and main editor reflect changes immediately, while debouncing remote `PUT`/`POST` (`800ms`). Recreates expired IP guest records silently on next edit.

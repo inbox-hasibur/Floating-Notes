@@ -30,6 +30,7 @@ export function compareNotesOrder(
 interface NoteState {
   notes: Note[];
   groups: string[];
+  groupColors: Record<string, NoteColor>;
   collapsedGroups: string[];
   activeNoteId: string | null;
   searchQuery: string;
@@ -46,7 +47,8 @@ interface NoteState {
 
   setNotes: (notes: Note[], preferredActiveId?: string | null) => void;
   setGroups: (groups: string[]) => void;
-  addGroup: (name: string) => string | null;
+  addGroup: (name: string, color?: NoteColor) => string | null;
+  setGroupColor: (name: string, color: NoteColor) => void;
   renameGroup: (oldName: string, newName: string) => Note[];
   deleteGroup: (name: string) => Note[];
   toggleGroupCollapsed: (name: string) => void;
@@ -87,6 +89,7 @@ export const useNoteStore = create<NoteState>()(
     (set, get) => ({
       notes: [],
       groups: [],
+      groupColors: {},
       collapsedGroups: [],
       activeNoteId: null,
       searchQuery: '',
@@ -110,17 +113,35 @@ export const useNoteStore = create<NoteState>()(
         }));
       },
 
-      setGroups: (groups) => set({ groups, collapsedGroups: [] }),
+      setGroups: (groups) => set({ groups, groupColors: {}, collapsedGroups: [] }),
 
-      addGroup: (name) => {
+      addGroup: (name, color = 'default') => {
         const clean = name.trim().slice(0, 40);
         if (!clean) return null;
         const existing = get().groups;
-        if (existing.some((g) => g.toLowerCase() === clean.toLowerCase())) {
-          return existing.find((g) => g.toLowerCase() === clean.toLowerCase()) || null;
+        const match = existing.find((g) => g.toLowerCase() === clean.toLowerCase());
+        if (match) {
+          if (color !== 'default') {
+            set((state) => ({ groupColors: { ...state.groupColors, [match]: color } }));
+          }
+          return match;
         }
-        set({ groups: [...existing, clean] });
+        set((state) => ({
+          groups: [...existing, clean],
+          groupColors:
+            color && color !== 'default'
+              ? { ...state.groupColors, [clean]: color }
+              : state.groupColors,
+        }));
         return clean;
+      },
+
+      setGroupColor: (name, color) => {
+        const clean = name.trim();
+        if (!clean) return;
+        set((state) => ({
+          groupColors: { ...state.groupColors, [clean]: color },
+        }));
       },
 
       renameGroup: (oldName, newName) => {
@@ -143,11 +164,19 @@ export const useNoteStore = create<NoteState>()(
           return n;
         });
 
-        set((state) => ({
-          groups: state.groups.map((g) => (g === cleanOld ? cleanNew : g)),
-          collapsedGroups: state.collapsedGroups.map((g) => (g === cleanOld ? cleanNew : g)),
-          notes: nextNotes,
-        }));
+        set((state) => {
+          const nextColors = { ...state.groupColors };
+          if (nextColors[cleanOld]) {
+            nextColors[cleanNew] = nextColors[cleanOld];
+            delete nextColors[cleanOld];
+          }
+          return {
+            groups: state.groups.map((g) => (g === cleanOld ? cleanNew : g)),
+            groupColors: nextColors,
+            collapsedGroups: state.collapsedGroups.map((g) => (g === cleanOld ? cleanNew : g)),
+            notes: nextNotes,
+          };
+        });
         return modified;
       },
 
@@ -186,11 +215,16 @@ export const useNoteStore = create<NoteState>()(
           return n;
         });
 
-        set((state) => ({
-          groups: state.groups.filter((g) => g !== clean),
-          collapsedGroups: state.collapsedGroups.filter((g) => g !== clean),
-          notes: nextNotes,
-        }));
+        set((state) => {
+          const nextColors = { ...state.groupColors };
+          delete nextColors[clean];
+          return {
+            groups: state.groups.filter((g) => g !== clean),
+            groupColors: nextColors,
+            collapsedGroups: state.collapsedGroups.filter((g) => g !== clean),
+            notes: nextNotes,
+          };
+        });
         return modified;
       },
 
@@ -365,6 +399,7 @@ export const useNoteStore = create<NoteState>()(
       partialize: (state) => ({
         notes: state.notes,
         groups: state.groups,
+        groupColors: state.groupColors,
         collapsedGroups: state.collapsedGroups,
         activeNoteId: state.activeNoteId,
         searchQuery: state.searchQuery,

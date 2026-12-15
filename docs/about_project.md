@@ -76,7 +76,7 @@ While a native WebView wrapper (such as Rust/Tauri WebView2 or C++ WebView2) cou
 
 | Store / Collection | Source | Key Fields & Responsibility |
 |---|---|---|
-| `localStorage['floating-notes-storage']` | `src/store/useNoteStore.ts` | Persisted partial state: `notes[]` (`id`, `title`, `content`, `tags`, `color`, `group`, `sortOrder`, `updatedAt`), `groups[]`, `collapsedGroups[]`, `activeNoteId`, `searchQuery`, `workspaceMode`, `activeKeyword`. |
+| `localStorage['floating-notes-storage']` | `src/store/useNoteStore.ts` | Persisted partial state: `notes[]` (`id`, `title`, `content`, `tags`, `color`, `group`, `sortOrder`, `updatedAt`), `groups[]`, `groupColors{}`, `collapsedGroups[]`, `activeNoteId`, `searchQuery`, `workspaceMode`, `activeKeyword`. |
 | Cookie `floatnote_keyword` | `src/app/api/keyword/session/route.ts` | HttpOnly `SameSite=Lax` cookie storing normalized active keyword (30-day TTL). |
 | MongoDB `users` | `src/models/User.ts`, `src/app/api/register/route.ts` | Stores `name`, `email` (unique lowercase), `password` (`bcryptjs` hash), `image`, `emailVerified`, timestamps. |
 | MongoDB `notes` | `src/models/Note.ts`, `/api/notes`, `/api/keyword/notes`, `/api/temp/notes` | Stores `title`, `content`, `ownerType` (`'user' \| 'keyword' \| 'temp'`), `userId`, `keywordHash`, `ipHash`, `expiresAt` (TTL index), `tags[]`, `color`, `group`, `sortOrder`, timestamps. |

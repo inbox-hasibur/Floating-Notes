@@ -1,13 +1,13 @@
 'use client';
 
 import { useState, useRef, useEffect, useMemo, useSyncExternalStore } from 'react';
-import { compareNotesOrder, Note, useNoteStore } from '@/store/useNoteStore';
+import { compareNotesOrder, Note, NoteColor, useNoteStore } from '@/store/useNoteStore';
 import { useSession } from 'next-auth/react';
 import { useTheme } from 'next-themes';
 import { openPopupWindow } from '@/lib/floating';
 import { htmlToPlainText } from '@/lib/exporter';
 import { markdownToHtml } from '@/lib/markdownHelper';
-import { getNoteAccentHex } from '@/lib/noteColors';
+import { NOTE_COLORS, getNoteAccentHex } from '@/lib/noteColors';
 import {
   createAndSyncNote,
   deleteAndSyncNote,
@@ -57,10 +57,42 @@ function formatRelativeTime(ts: number): string {
 
 const UNGROUPED_SENTINEL = '__UNGROUPED__';
 
+function GroupSwatchRow({
+  value,
+  onChange,
+}: {
+  value: NoteColor;
+  onChange: (color: NoteColor) => void;
+}) {
+  return (
+    <div className="flex items-center gap-1.5">
+      {NOTE_COLORS.map((c) => {
+        const selected = (value || 'default') === c.id;
+        return (
+          <button
+            key={c.id}
+            type="button"
+            onClick={() => onChange(c.id)}
+            className="w-4 h-4 rounded-full cursor-pointer transition-transform hover:scale-110 shrink-0"
+            style={{
+              background: c.swatch,
+              outline: selected ? '2px solid var(--text)' : 'none',
+              outlineOffset: 1.5,
+            }}
+            title={c.label}
+            aria-label={`Group color ${c.label}`}
+          />
+        );
+      })}
+    </div>
+  );
+}
+
 export default function Sidebar() {
   const {
     notes,
     groups,
+    groupColors,
     collapsedGroups,
     activeNoteId,
     searchQuery,
@@ -71,6 +103,7 @@ export default function Sidebar() {
     mobileSidebarOpen,
     syncStatus,
     addGroup,
+    setGroupColor,
     toggleGroupCollapsed,
     setActiveNoteId,
     setSearchQuery,
@@ -90,9 +123,14 @@ export default function Sidebar() {
   const [editTitle, setEditTitle] = useState('');
   const [showNewGroupBar, setShowNewGroupBar] = useState(false);
   const [newGroupName, setNewGroupName] = useState('');
-  const [editingGroupName, setEditingGroupName] = useState<string | null>(null);
-  const [editGroupValue, setEditGroupValue] = useState('');
+  const [newGroupColor, setNewGroupColor] = useState<NoteColor>('default');
+
+  const [groupPopoverName, setGroupPopoverName] = useState<string | null>(null);
+  const [popoverNameDraft, setPopoverNameDraft] = useState('');
+
   const [moveMenuNoteId, setMoveMenuNoteId] = useState<string | null>(null);
+  const [cardNewGroupName, setCardNewGroupName] = useState('');
+  const [cardNewGroupColor, setCardNewGroupColor] = useState<NoteColor>('default');
 
   const [dragNoteId, setDragNoteId] = useState<string | null>(null);
   const [dropTarget, setDropTarget] = useState<{
@@ -104,7 +142,7 @@ export default function Sidebar() {
   const [dragHoverGroup, setDragHoverGroup] = useState<string | null>(null);
 
   const editInputRef = useRef<HTMLInputElement>(null);
-  const editGroupInputRef = useRef<HTMLInputElement>(null);
+  const popoverInputRef = useRef<HTMLInputElement>(null);
   const newGroupInputRef = useRef<HTMLInputElement>(null);
   const importInputRef = useRef<HTMLInputElement>(null);
 
@@ -116,11 +154,11 @@ export default function Sidebar() {
   }, [editingTitleId]);
 
   useEffect(() => {
-    if (editingGroupName && editGroupInputRef.current) {
-      editGroupInputRef.current.focus();
-      editGroupInputRef.current.select();
+    if (groupPopoverName && popoverInputRef.current) {
+      popoverInputRef.current.focus();
+      popoverInputRef.current.select();
     }
-  }, [editingGroupName]);
+  }, [groupPopoverName]);
 
   useEffect(() => {
     if (showNewGroupBar && newGroupInputRef.current) {
@@ -132,6 +170,7 @@ export default function Sidebar() {
     setEditingTitleId(id);
     setEditTitle(currentTitle);
     setMoveMenuNoteId(null);
+    setGroupPopoverName(null);
   };
 
   const saveTitle = () => {
@@ -154,19 +193,30 @@ export default function Sidebar() {
 
   const handleCreateGroup = (e?: React.FormEvent) => {
     e?.preventDefault();
-    const created = addGroup(newGroupName);
+    const created = addGroup(newGroupName, newGroupColor);
     if (created) {
       setNewGroupName('');
+      setNewGroupColor('default');
       setShowNewGroupBar(false);
     }
   };
 
-  const saveGroupRename = () => {
-    if (editingGroupName && editGroupValue.trim()) {
-      renameGroupAndSync(editingGroupName, editGroupValue.trim());
+  const openGroupPopover = (name: string) => {
+    setMoveMenuNoteId(null);
+    if (groupPopoverName === name) {
+      setGroupPopoverName(null);
+      return;
     }
-    setEditingGroupName(null);
-    setEditGroupValue('');
+    setGroupPopoverName(name);
+    setPopoverNameDraft(name);
+  };
+
+  const saveGroupPopoverRename = (oldName: string) => {
+    const trimmed = popoverNameDraft.trim();
+    if (trimmed && trimmed !== oldName) {
+      renameGroupAndSync(oldName, trimmed);
+    }
+    setGroupPopoverName(null);
   };
 
   const filteredNotes = useMemo(() => {
@@ -258,7 +308,12 @@ export default function Sidebar() {
     setDragHoverGroup(null);
   };
 
-  const renderNoteCard = (note: Note, bucketGroup: string, indexInBucket: number, bucketLength: number) => {
+  const renderNoteCard = (
+    note: Note,
+    bucketGroup: string,
+    indexInBucket: number,
+    bucketLength: number
+  ) => {
     const isActive = activeNoteId === note.id;
     const accentHex = getNoteAccentHex(note.color);
     const previewText = htmlToPlainText(note.content || '').replace(/\s+/g, ' ').trim();
@@ -283,6 +338,7 @@ export default function Sidebar() {
           onDragStart={(e) => {
             setDragNoteId(note.id);
             setMoveMenuNoteId(null);
+            setGroupPopoverName(null);
             e.dataTransfer.effectAllowed = 'move';
             e.dataTransfer.setData('text/plain', note.id);
           }}
@@ -302,10 +358,18 @@ export default function Sidebar() {
             setDropTarget(null);
             setDragHoverGroup(null);
           }}
+          onContextMenu={(e) => {
+            e.preventDefault();
+            e.stopPropagation();
+            setGroupPopoverName(null);
+            setMoveMenuNoteId((curr) => (curr === note.id ? null : note.id));
+            setCardNewGroupName('');
+          }}
           onClick={() => {
             if (editingTitleId !== note.id) {
               setActiveNoteId(note.id);
               setMoveMenuNoteId(null);
+              setGroupPopoverName(null);
               setMobileSidebarOpen(false);
             }
           }}
@@ -386,15 +450,17 @@ export default function Sidebar() {
                 type="button"
                 onClick={(e) => {
                   e.stopPropagation();
+                  setGroupPopoverName(null);
                   setMoveMenuNoteId((curr) => (curr === note.id ? null : note.id));
+                  setCardNewGroupName('');
                 }}
                 className="p-1 rounded hover:opacity-80 cursor-pointer"
                 style={{
                   color: showMoveMenu ? 'var(--text)' : 'var(--text-muted)',
                   background: showMoveMenu ? 'var(--bg-alt)' : 'transparent',
                 }}
-                title="Move to group or reorder"
-                aria-label="Move or reorder note"
+                title="Add to group or reorder (right-click card)"
+                aria-label="Move or group note"
               >
                 <FolderInput size={11} />
               </button>
@@ -464,7 +530,7 @@ export default function Sidebar() {
           {showMoveMenu && (
             <div
               onClick={(e) => e.stopPropagation()}
-              className="mt-2 pt-2 border-t space-y-1.5"
+              className="mt-2 pt-2 border-t space-y-2"
               style={{ borderColor: 'var(--border)' }}
             >
               <div className="flex items-center justify-between gap-1">
@@ -477,7 +543,11 @@ export default function Sidebar() {
                     disabled={indexInBucket === 0}
                     onClick={() => reorderNoteAndSync(note.id, bucketGroup, Math.max(0, indexInBucket - 1))}
                     className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded text-[10px] disabled:opacity-35 cursor-pointer"
-                    style={{ background: 'var(--bg-alt)', color: 'var(--text)', border: '1px solid var(--border)' }}
+                    style={{
+                      background: 'var(--bg-alt)',
+                      color: 'var(--text)',
+                      border: '1px solid var(--border)',
+                    }}
                     title="Move up"
                   >
                     <ArrowUp size={10} /> Up
@@ -485,9 +555,15 @@ export default function Sidebar() {
                   <button
                     type="button"
                     disabled={indexInBucket >= bucketLength - 1}
-                    onClick={() => reorderNoteAndSync(note.id, bucketGroup, Math.min(bucketLength, indexInBucket + 2))}
+                    onClick={() =>
+                      reorderNoteAndSync(note.id, bucketGroup, Math.min(bucketLength, indexInBucket + 2))
+                    }
                     className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded text-[10px] disabled:opacity-35 cursor-pointer"
-                    style={{ background: 'var(--bg-alt)', color: 'var(--text)', border: '1px solid var(--border)' }}
+                    style={{
+                      background: 'var(--bg-alt)',
+                      color: 'var(--text)',
+                      border: '1px solid var(--border)',
+                    }}
                     title="Move down"
                   >
                     <ArrowDown size={10} /> Down
@@ -502,7 +578,7 @@ export default function Sidebar() {
                     reorderNoteAndSync(note.id, '', 0);
                     setMoveMenuNoteId(null);
                   }}
-                  className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[10px] cursor-pointer"
+                  className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] cursor-pointer"
                   style={{
                     background: bucketGroup === '' ? 'var(--text)' : 'var(--bg-alt)',
                     color: bucketGroup === '' ? 'var(--bg)' : 'var(--text-muted)',
@@ -512,26 +588,74 @@ export default function Sidebar() {
                   {bucketGroup === '' && <Check size={9} />}
                   Ungrouped
                 </button>
-                {groups.map((grp) => (
-                  <button
-                    key={grp}
-                    type="button"
-                    onClick={() => {
-                      reorderNoteAndSync(note.id, grp, 0);
-                      setMoveMenuNoteId(null);
-                    }}
-                    className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[10px] cursor-pointer truncate max-w-[120px]"
-                    style={{
-                      background: bucketGroup === grp ? 'var(--text)' : 'var(--bg-alt)',
-                      color: bucketGroup === grp ? 'var(--bg)' : 'var(--text-muted)',
-                      border: '1px solid var(--border)',
-                    }}
-                  >
-                    {bucketGroup === grp && <Check size={9} />}
-                    {grp}
-                  </button>
-                ))}
+                {groups.map((grp) => {
+                  const grpHex = getNoteAccentHex(groupColors[grp]);
+                  return (
+                    <button
+                      key={grp}
+                      type="button"
+                      onClick={() => {
+                        reorderNoteAndSync(note.id, grp, 0);
+                        setMoveMenuNoteId(null);
+                      }}
+                      className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] cursor-pointer truncate max-w-[130px]"
+                      style={{
+                        background: bucketGroup === grp ? 'var(--text)' : 'var(--bg-alt)',
+                        color: bucketGroup === grp ? 'var(--bg)' : 'var(--text)',
+                        border: '1px solid var(--border)',
+                      }}
+                    >
+                      {bucketGroup === grp ? (
+                        <Check size={9} />
+                      ) : (
+                        <span
+                          className="w-1.5 h-1.5 rounded-full shrink-0"
+                          style={{ background: grpHex || 'var(--text-muted)' }}
+                        />
+                      )}
+                      {grp}
+                    </button>
+                  );
+                })}
               </div>
+
+              <form
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  const created = addGroup(cardNewGroupName, cardNewGroupColor);
+                  if (created) {
+                    reorderNoteAndSync(note.id, created, 0);
+                    setCardNewGroupName('');
+                    setCardNewGroupColor('default');
+                    setMoveMenuNoteId(null);
+                  }
+                }}
+                className="p-1.5 rounded-lg space-y-1.5"
+                style={{
+                  background: 'var(--bg-alt)',
+                  border: '1px solid var(--border)',
+                }}
+              >
+                <div className="flex items-center gap-1">
+                  <input
+                    type="text"
+                    value={cardNewGroupName}
+                    onChange={(e) => setCardNewGroupName(e.target.value)}
+                    placeholder="Add to new group..."
+                    maxLength={40}
+                    className="flex-1 min-w-0 bg-transparent text-[10.5px] outline-none"
+                    style={{ color: 'var(--text)' }}
+                  />
+                  <button
+                    type="submit"
+                    className="px-2 py-0.5 rounded text-[10px] font-semibold cursor-pointer shrink-0"
+                    style={{ background: 'var(--text)', color: 'var(--bg)' }}
+                  >
+                    Group
+                  </button>
+                </div>
+                <GroupSwatchRow value={cardNewGroupColor} onChange={setCardNewGroupColor} />
+              </form>
             </div>
           )}
         </div>
@@ -678,7 +802,7 @@ export default function Sidebar() {
                 border: `1px solid ${showNewGroupBar ? 'var(--border-strong)' : 'var(--border)'}`,
                 color: showNewGroupBar ? 'var(--text)' : 'var(--text-muted)',
               }}
-              title="Create a note group"
+              title="Create & name a note group"
               aria-label="Create note group"
             >
               <FolderPlus size={14} />
@@ -728,48 +852,51 @@ export default function Sidebar() {
           {showNewGroupBar && (
             <form
               onSubmit={handleCreateGroup}
-              className="flex items-center gap-1.5 p-1.5 rounded-xl"
+              className="p-2 rounded-xl space-y-2"
               style={{
                 background: 'var(--bg-alt)',
                 border: '1px solid var(--border-strong)',
               }}
             >
-              <Folder size={13} style={{ color: 'var(--text-muted)' }} className="ml-1 shrink-0" />
-              <input
-                ref={newGroupInputRef}
-                type="text"
-                value={newGroupName}
-                onChange={(e) => setNewGroupName(e.target.value)}
-                onKeyDown={(e) => {
-                  if (e.key === 'Escape') {
+              <div className="flex items-center gap-1.5">
+                <Folder size={13} style={{ color: 'var(--text-muted)' }} className="shrink-0" />
+                <input
+                  ref={newGroupInputRef}
+                  type="text"
+                  value={newGroupName}
+                  onChange={(e) => setNewGroupName(e.target.value)}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Escape') {
+                      setShowNewGroupBar(false);
+                      setNewGroupName('');
+                    }
+                  }}
+                  placeholder="Name this group..."
+                  maxLength={40}
+                  className="flex-1 min-w-0 bg-transparent text-xs outline-none"
+                  style={{ color: 'var(--text)' }}
+                />
+                <button
+                  type="submit"
+                  className="px-2 py-1 rounded-lg text-[11px] font-semibold cursor-pointer shrink-0"
+                  style={{ background: 'var(--text)', color: 'var(--bg)' }}
+                >
+                  Add
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
                     setShowNewGroupBar(false);
                     setNewGroupName('');
-                  }
-                }}
-                placeholder="New group name..."
-                maxLength={40}
-                className="flex-1 min-w-0 bg-transparent text-xs outline-none"
-                style={{ color: 'var(--text)' }}
-              />
-              <button
-                type="submit"
-                className="px-2 py-1 rounded-lg text-[11px] font-semibold cursor-pointer shrink-0"
-                style={{ background: 'var(--text)', color: 'var(--bg)' }}
-              >
-                Add
-              </button>
-              <button
-                type="button"
-                onClick={() => {
-                  setShowNewGroupBar(false);
-                  setNewGroupName('');
-                }}
-                className="p-1 rounded cursor-pointer shrink-0"
-                style={{ color: 'var(--text-muted)' }}
-                aria-label="Cancel new group"
-              >
-                <X size={12} />
-              </button>
+                  }}
+                  className="p-1 rounded cursor-pointer shrink-0"
+                  style={{ color: 'var(--text-muted)' }}
+                  aria-label="Cancel new group"
+                >
+                  <X size={12} />
+                </button>
+              </div>
+              <GroupSwatchRow value={newGroupColor} onChange={setNewGroupColor} />
             </form>
           )}
 
@@ -821,6 +948,9 @@ export default function Sidebar() {
               {groupSections.map(({ name, items }) => {
                 const isCollapsed = !searchQuery.trim() && collapsedGroups.includes(name);
                 const isHoveredForDrop = dragHoverGroup === name;
+                const groupColorId = groupColors[name] || 'default';
+                const groupHex = getNoteAccentHex(groupColorId);
+                const isPopoverOpen = groupPopoverName === name;
 
                 return (
                   <div
@@ -845,49 +975,51 @@ export default function Sidebar() {
                     }}
                     onDrop={(e) => handleBucketDrop(e, name, items.length)}
                   >
-                    <div className="group/hdr flex items-center justify-between gap-1 px-1.5 py-1">
-                      <button
-                        type="button"
-                        onClick={() => toggleGroupCollapsed(name)}
-                        className="flex items-center gap-1.5 min-w-0 flex-1 text-left cursor-pointer"
-                        style={{ color: 'var(--text)' }}
-                      >
-                        {isCollapsed ? (
-                          <ChevronRight size={12} style={{ color: 'var(--text-muted)' }} className="shrink-0" />
-                        ) : (
-                          <ChevronDown size={12} style={{ color: 'var(--text-muted)' }} className="shrink-0" />
-                        )}
-                        <Folder size={12} style={{ color: 'var(--text-muted)' }} className="shrink-0" />
-                        {editingGroupName === name ? (
-                          <input
-                            ref={editGroupInputRef}
-                            type="text"
-                            value={editGroupValue}
-                            onChange={(e) => setEditGroupValue(e.target.value)}
-                            onBlur={saveGroupRename}
-                            onKeyDown={(e) => {
-                              if (e.key === 'Enter') {
-                                e.preventDefault();
-                                saveGroupRename();
-                              } else if (e.key === 'Escape') {
-                                setEditingGroupName(null);
-                                setEditGroupValue('');
-                              }
-                            }}
-                            onClick={(e) => e.stopPropagation()}
-                            className="flex-1 min-w-0 bg-transparent text-[11px] font-semibold outline-none border-b"
-                            style={{ color: 'var(--text)', borderColor: 'var(--border-strong)' }}
+                    <div className="group/hdr flex items-center justify-between gap-1 px-1 py-1">
+                      <div className="flex items-center gap-1 min-w-0 flex-1">
+                        <button
+                          type="button"
+                          onClick={() => toggleGroupCollapsed(name)}
+                          className="p-0.5 rounded hover:opacity-80 cursor-pointer shrink-0"
+                          style={{ color: 'var(--text-muted)' }}
+                          aria-label={isCollapsed ? `Expand ${name}` : `Collapse ${name}`}
+                        >
+                          {isCollapsed ? <ChevronRight size={12} /> : <ChevronDown size={12} />}
+                        </button>
+
+                        <button
+                          type="button"
+                          onClick={() => openGroupPopover(name)}
+                          onContextMenu={(e) => {
+                            e.preventDefault();
+                            openGroupPopover(name);
+                          }}
+                          className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-[11px] font-semibold min-w-0 cursor-pointer transition-opacity hover:opacity-90"
+                          style={{
+                            background: groupHex
+                              ? `color-mix(in srgb, ${groupHex} 14%, var(--bg-alt))`
+                              : 'var(--bg-alt)',
+                            border: groupHex
+                              ? `1px solid color-mix(in srgb, ${groupHex} 40%, transparent)`
+                              : '1px solid var(--border-strong)',
+                            color: 'var(--text)',
+                          }}
+                          title="Click to rename group or pick group color (Edge-style pill)"
+                        >
+                          <span
+                            className="w-2 h-2 rounded-full shrink-0"
+                            style={{ background: groupHex || 'var(--text-muted)' }}
                           />
-                        ) : (
-                          <span className="text-[11px] font-semibold truncate">{name}</span>
-                        )}
+                          <span className="truncate">{name}</span>
+                        </button>
+
                         <span
-                          className="text-[10px] px-1.5 rounded-full shrink-0"
-                          style={{ background: 'var(--bg-alt)', color: 'var(--text-muted)' }}
+                          className="text-[10px] px-1 shrink-0"
+                          style={{ color: 'var(--text-muted)' }}
                         >
                           {items.length}
                         </span>
-                      </button>
+                      </div>
 
                       <div className="flex items-center gap-0.5 opacity-100 md:opacity-0 md:group-hover/hdr:opacity-100 transition-opacity shrink-0">
                         <button
@@ -902,14 +1034,13 @@ export default function Sidebar() {
                         </button>
                         <button
                           type="button"
-                          onClick={() => {
-                            setEditingGroupName(name);
-                            setEditGroupValue(name);
-                          }}
+                          onClick={() => openGroupPopover(name)}
                           className="p-1 rounded hover:opacity-80 cursor-pointer"
-                          style={{ color: 'var(--text-muted)' }}
-                          title="Rename group"
-                          aria-label={`Rename group ${name}`}
+                          style={{
+                            color: isPopoverOpen ? 'var(--text)' : 'var(--text-muted)',
+                          }}
+                          title="Rename or style group"
+                          aria-label={`Edit group ${name}`}
                         >
                           <Pencil size={11} />
                         </button>
@@ -921,6 +1052,7 @@ export default function Sidebar() {
                               confirm(`Remove group "${name}"? Notes inside will move to Ungrouped.`)
                             ) {
                               deleteGroupAndSync(name);
+                              setGroupPopoverName(null);
                             }
                           }}
                           className="p-1 rounded hover:opacity-80 cursor-pointer"
@@ -933,11 +1065,73 @@ export default function Sidebar() {
                       </div>
                     </div>
 
+                    {isPopoverOpen && (
+                      <form
+                        onSubmit={(e) => {
+                          e.preventDefault();
+                          saveGroupPopoverRename(name);
+                        }}
+                        className="mx-1.5 mb-2 p-2.5 rounded-xl space-y-2 shadow-lg"
+                        style={{
+                          background: 'var(--bg-card)',
+                          border: '1px solid var(--border-strong)',
+                        }}
+                      >
+                        <div className="flex items-center gap-1.5">
+                          <input
+                            ref={popoverInputRef}
+                            type="text"
+                            value={popoverNameDraft}
+                            onChange={(e) => setPopoverNameDraft(e.target.value)}
+                            onKeyDown={(e) => {
+                              if (e.key === 'Escape') {
+                                setGroupPopoverName(null);
+                              }
+                            }}
+                            placeholder="Name this group..."
+                            maxLength={40}
+                            className="flex-1 min-w-0 px-2 py-1 rounded-lg text-xs outline-none"
+                            style={{
+                              background: 'var(--bg)',
+                              border: '1px solid var(--border)',
+                              color: 'var(--text)',
+                            }}
+                          />
+                          <button
+                            type="submit"
+                            className="px-2.5 py-1 rounded-lg text-[11px] font-semibold cursor-pointer shrink-0"
+                            style={{ background: 'var(--text)', color: 'var(--bg)' }}
+                          >
+                            Save
+                          </button>
+                        </div>
+
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="text-[10px]" style={{ color: 'var(--text-muted)' }}>
+                            Color
+                          </span>
+                          <GroupSwatchRow
+                            value={groupColorId}
+                            onChange={(c) => setGroupColor(name, c)}
+                          />
+                        </div>
+                      </form>
+                    )}
+
                     {!isCollapsed && (
-                      <div className="space-y-1 pl-2 pr-0.5 pb-1">
+                      <div
+                        className="space-y-1 ml-2.5 pl-2 pr-0.5 pb-1"
+                        style={{
+                          borderLeft: `2px solid ${
+                            groupHex
+                              ? `color-mix(in srgb, ${groupHex} 55%, transparent)`
+                              : 'var(--border-strong)'
+                          }`,
+                        }}
+                      >
                         {items.length === 0 ? (
                           <p
-                            className="text-[11px] px-2.5 py-2 rounded-lg"
+                            className="text-[11px] px-2 py-1.5 rounded-lg"
                             style={{ color: 'var(--text-muted)' }}
                           >
                             Drag a note here or click +
