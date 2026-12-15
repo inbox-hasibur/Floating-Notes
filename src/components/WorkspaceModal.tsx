@@ -592,7 +592,7 @@ function WorkspaceModalInner() {
             >
               <span className="inline-flex items-center gap-1.5">
                 <Laptop size={12} className="shrink-0" />
-                Guest notes persist across reloads without login
+                Guest notes persist without login &middot; IncodeBD
               </span>
               <button
                 type="button"

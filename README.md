@@ -1,6 +1,7 @@
 <div align="center">
   <img src="public/icon.svg" alt="FloatNote Logo" width="84" height="84" />
   <h1>Floating Notes (FloatNote)</h1>
+  <p><sub>Developed by <a href="https://github.com/inbox-hasibur"><strong>IncodeBD</strong></a></sub></p>
 
   <p>
     <a href="https://floating-notes.vercel.app"><img src="https://img.shields.io/badge/Live_App-floating--notes.vercel.app-18181B?style=flat-square&logo=vercel" alt="Live App" /></a>
@@ -13,7 +14,7 @@
     <img src="https://img.shields.io/badge/PWA-Installable-5A0FC8?style=flat-square&logo=pwa&logoColor=white" alt="PWA Installable" />
   </p>
 
-  <h3>Always-On-Top Floating Notes Across Any App — Directly From Your Browser.</h3>
+  <h3>Free Online Sticky Notes &amp; Always-On-Top Floating Notes — Directly From Your Browser.</h3>
 
   <p>
     Pin notes above your workspace, open 2+ floating windows with 0ms live sync, organize with groups &amp; drag-and-drop sorting, paste screenshots, or write Markdown and LaTeX math.<br />
@@ -110,6 +111,7 @@ Open [http://localhost:3000](http://localhost:3000) in your browser. Guest mode 
 - `MONGODB_URI` — MongoDB connection string (required for persisted Keyword, Account, and MongoDB Temp storage)
 - `NEXTAUTH_SECRET` — Session signing secret (auto-falls back cleanly during local dev if unset)
 - `NEXTAUTH_URL` — Base URL (`http://localhost:3000` locally or production domain)
+- `NEXT_PUBLIC_SITE_URL` — Canonical public URL for SEO, sitemap, OpenGraph & JSON-LD (`https://floating-notes.vercel.app` or custom domain)
 - `GOOGLE_ID` & `GOOGLE_SECRET` — Optional Google OAuth credentials
 
 ### Verification Commands
@@ -135,7 +137,8 @@ npm run build         # Production Next.js Turbopack build
 
 ---
 
-## Author
+## Developer & Credits
 
-- **Maintainer:** [Hasibur (inbox-hasibur)](https://github.com/inbox-hasibur)
+- **Developed By:** [IncodeBD](https://github.com/inbox-hasibur) (Hasibur)
 - **Live App:** [floating-notes.vercel.app](https://floating-notes.vercel.app)
+- **Guide & FAQ:** [floating-notes.vercel.app/guide](https://floating-notes.vercel.app/guide)

@@ -51,7 +51,9 @@
 - [x] Cohesive **Monochromatic Theme Redesign** across `WorkspaceModal.tsx` (high-contrast segmented Access tabs, restrained advisory cards, inverted monochrome CTAs), `Sidebar.tsx` Access card, `Editor.tsx` welcome screen, and floating panels (`FloatingPiPContent.tsx`, `/floating/page.tsx`, `FloatingMiniPad.tsx`, `FloatingToolbar.tsx`, `FloatingDock.tsx`)
 - [x] Balanced Light & Dark tokens (`globals.css`), mobile drawer (`Sidebar.tsx`), and redesigned `Editor.tsx`
 - [x] Unit test suite (`src/lib/core.test.ts`), `tsc --noEmit`, `eslint`, and `next build`
+- [x] Technical SEO (70%) + Generative Engine Optimization / GEO (30%): `src/lib/site.ts`, rich metadata + canonical + OpenGraph (`public/preview.png`), `robots.ts`, `sitemap.ts`, `floating/layout.tsx` (`noindex`), `public/llms.txt`, JSON-LD `@graph` (`WebSite`, `Organization: IncodeBD`, `SoftwareApplication`, `FAQPage`), semantic `<h1>` + `/guide` SSR FAQ page
 - [ ] Keyboard shortcut palette (`Ctrl+K`)
+- [ ] Custom domain purchase + Search Console sitemap submission (`NEXT_PUBLIC_SITE_URL`)
 
 ## Section 3: Sprint-Wise Feature Tracker
 

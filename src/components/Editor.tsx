@@ -1,6 +1,8 @@
 'use client';
 
+import Link from 'next/link';
 import { useEffect, useRef, useState } from 'react';
+import { SITE_DEVELOPER, SITE_GITHUB_PROFILE } from '@/lib/site';
 import { useEditor, EditorContent, type Editor as TipTapEditor } from '@tiptap/react';
 import { useNoteStore } from '@/store/useNoteStore';
 import { NOTE_COLORS, getNoteAccentHex } from '@/lib/noteColors';
@@ -416,13 +418,14 @@ export default function Editor() {
                 }}
               >
                 <PictureInPicture2 size={13} />
-                Side-by-side floating workspace
+                Side-by-side floating sticky notes
               </span>
-              <h2 className="text-2xl sm:text-3xl font-bold tracking-tight">
-                Write notes that stay on top of your work.
-              </h2>
+              <h1 className="text-2xl sm:text-3xl font-bold tracking-tight">
+                Online Sticky Notes &amp; Always-on-Top Notes.
+              </h1>
               <p className="text-sm leading-relaxed" style={{ color: 'var(--text-muted)' }}>
-                Start writing immediately without login (your temporary notes stay across reloads and tabs), float any note above other apps, or sign in with Keyword, Email, or Google.
+                Start writing quick notes immediately without login (saved across reloads and tabs),
+                float any note always on top above other apps, or sync via Keyword, Email, or Google.
               </p>
             </div>
 
@@ -457,9 +460,9 @@ export default function Editor() {
                 style={{ background: 'var(--bg-card)', border: '1px solid var(--border)' }}
               >
                 <PictureInPicture2 size={18} style={{ color: 'var(--text)' }} />
-                <h3 className="text-xs font-semibold mt-2.5">Always On Top</h3>
+                <h2 className="text-xs font-semibold mt-2.5">Always On Top</h2>
                 <p className="text-[11px] mt-1 leading-relaxed" style={{ color: 'var(--text-muted)' }}>
-                  Float notes as a clean always-on-top window or unpinned window side-by-side.
+                  Float notes as a clean always-on-top window or unpinned multi-window side-by-side.
                 </p>
               </div>
               <div
@@ -467,7 +470,7 @@ export default function Editor() {
                 style={{ background: 'var(--bg-card)', border: '1px solid var(--border)' }}
               >
                 <KeyRound size={18} style={{ color: 'var(--text)' }} />
-                <h3 className="text-xs font-semibold mt-2.5">Keyword Access</h3>
+                <h2 className="text-xs font-semibold mt-2.5">Keyword &amp; Quick Sync</h2>
                 <p className="text-[11px] mt-1 leading-relaxed" style={{ color: 'var(--text-muted)' }}>
                   Type a keyword with zero password for everyday notes anywhere, or use Email/Google.
                 </p>
@@ -477,11 +480,33 @@ export default function Editor() {
                 style={{ background: 'var(--bg-card)', border: '1px solid var(--border)' }}
               >
                 <ShieldCheck size={18} style={{ color: 'var(--text)' }} />
-                <h3 className="text-xs font-semibold mt-2.5">Images, .md & LaTeX</h3>
+                <h2 className="text-xs font-semibold mt-2.5">Groups, .md &amp; LaTeX</h2>
                 <p className="text-[11px] mt-1 leading-relaxed" style={{ color: 'var(--text-muted)' }}>
-                  Paste screenshots, import/edit Markdown, and render $LaTeX$ math live.
+                  Organize Edge-style groups, paste screenshots, edit Markdown, and render LaTeX.
                 </p>
               </div>
+            </div>
+
+            <div
+              className="pt-3 flex flex-wrap items-center justify-center gap-4 text-[11px]"
+              style={{ color: 'var(--text-muted)' }}
+            >
+              <Link href="/guide" className="hover:underline" style={{ color: 'var(--text)' }}>
+                Guide &amp; FAQ
+              </Link>
+              <span>&middot;</span>
+              <span>
+                Developed by{' '}
+                <a
+                  href={SITE_GITHUB_PROFILE}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="font-medium hover:underline"
+                  style={{ color: 'var(--text)' }}
+                >
+                  {SITE_DEVELOPER}
+                </a>
+              </span>
             </div>
           </div>
         </div>

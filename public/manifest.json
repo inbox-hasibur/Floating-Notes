@@ -1,7 +1,8 @@
 {
-  "name": "Floating Notes",
+  "name": "Floating Notes — Always-on-Top Sticky Notes",
   "short_name": "FloatNote",
-  "description": "Always-on-top notes with Keyword spaces, Markdown, LaTeX, and image paste.",
+  "description": "Free online sticky notes and always-on-top floating notes app developed by IncodeBD with Keyword sync, Markdown, LaTeX, and image paste.",
+  "categories": ["productivity", "utilities"],
   "start_url": "/",
   "display": "standalone",
   "display_override": ["window-controls-overlay", "standalone"],

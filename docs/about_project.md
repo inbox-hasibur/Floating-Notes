@@ -1,6 +1,6 @@
 # Floating Notes (`FloatNote`) - Project Overview, Tech Stack & Architecture
 
-**Live URL:** [https://floating-notes.vercel.app/](https://floating-notes.vercel.app/)
+**Live URL:** [https://floating-notes.vercel.app/](https://floating-notes.vercel.app/) | **Developed by:** [IncodeBD](https://github.com/inbox-hasibur)
 
 Floating Notes (`FloatNote`) is a responsive, pure-web, local-first note-taking application built with Next.js 16, TipTap, KaTeX, Zustand, NextAuth v4, and MongoDB. Inspired by Windows Sticky Notes and live floating sports score capsules (like FIFA World Cup pinned scores), it keeps any note floating **Always on Top** across apps on desktop and mobile—without installing any `.exe` or native desktop binary—while offering instant reload-resilient temporary guest notes, zero-password **Keyword** spaces, **Email + Password**, and **Google OAuth**.
 
@@ -103,6 +103,7 @@ Floating-Notes/
 │   └── codebase_map.md
 ├── public/
 │   ├── icon.svg
+│   ├── llms.txt
 │   ├── manifest.json
 │   ├── preview.png
 │   └── *.svg
@@ -116,11 +117,15 @@ Floating-Notes/
     │   │   ├── notes/route.ts
     │   │   ├── register/route.ts
     │   │   └── temp/notes/route.ts
-    │   ├── floating/page.tsx
+    │   ├── floating/
+    │   │   ├── layout.tsx
+    │   │   └── page.tsx
+    │   ├── guide/page.tsx
     │   ├── favicon.ico
     │   ├── globals.css
     │   ├── layout.tsx
     │   ├── page.tsx
+    │   ├── robots.ts
     │   └── sitemap.ts
     ├── components/
     │   ├── AuthProvider.tsx
@@ -151,6 +156,7 @@ Floating-Notes/
     │   ├── migrate.ts
     │   ├── note-mapper.ts
     │   ├── noteColors.ts
+    │   ├── site.ts
     │   ├── temp-server.ts
     │   └── workspaceActions.ts
     ├── models/

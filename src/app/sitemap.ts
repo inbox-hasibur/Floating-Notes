@@ -1,13 +1,20 @@
-import { MetadataRoute } from 'next'
+import type { MetadataRoute } from 'next';
+import { SITE_URL } from '@/lib/site';
 
 export default function sitemap(): MetadataRoute.Sitemap {
+  const now = new Date();
   return [
     {
-      url: 'https://floating-notes.vercel.app',
-      lastModified: new Date(),
-      changeFrequency: 'yearly',
+      url: SITE_URL,
+      lastModified: now,
+      changeFrequency: 'weekly',
       priority: 1,
     },
-    // We can add dynamic routes here later for public notes
-  ]
+    {
+      url: `${SITE_URL}/guide`,
+      lastModified: now,
+      changeFrequency: 'monthly',
+      priority: 0.85,
+    },
+  ];
 }

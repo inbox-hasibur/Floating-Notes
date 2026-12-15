@@ -1,0 +1,30 @@
+# Floating Notes (FloatNote) — Developed by IncodeBD
+
+> Free, pure-web always-on-top floating sticky notes app that runs in any desktop or mobile browser without installing extra desktop software.
+
+- **Primary URL:** https://floating-notes.vercel.app
+- **Guide & FAQ:** https://floating-notes.vercel.app/guide
+- **Developer:** IncodeBD (https://github.com/inbox-hasibur)
+- **Source Code:** https://github.com/inbox-hasibur/Floating-Notes
+- **Category:** Online Sticky Notes / Always-on-Top Notes / Productivity Web App (PWA)
+
+## What Problem Floating Notes Solves
+
+Traditional web note apps (like Google Keep) stay trapped inside browser tabs and require Google login even for casual memos. **Floating Notes (FloatNote)** combines the zero-friction speed of desktop sticky notes with instant web access:
+1. Start taking notes immediately without creating an account (notes survive page reloads and tab changes via `localStorage` and silent 6-minute IP-scoped temporary backup).
+2. Pop notes out over other apps using **Document Picture-in-Picture** (Desktop Chrome/Edge), unpinned multi-window `/floating` popups (2+ side-by-side floating windows), or **Canvas-to-Video Picture-in-Picture** (Mobile Android Chrome / iOS Safari).
+
+## Key Capabilities
+
+- **Always-on-Top Floating + Pin/Unpin Toggle:** Keep a clean single-layer note canvas pinned above all windows, click **Pin** to unpin into a normal window, or float 2+ notes simultaneously with 0ms `BroadcastChannel` sync.
+- **Microsoft Edge–Style Tab Groups & Drag-and-Drop Sorting:** Create named colored group pills, add notes to groups via right-click or card menus, and reorder notes inside groups or ungrouped lists.
+- **Zero-Login + 3 Sync Options:**
+  - Instant Guest Scratchpad (no login required, reload resilient)
+  - Passwordless **Keyword** cloud spaces (type a unique keyword + press Enter)
+  - Private **Email + Password** or **Google OAuth** accounts synced to MongoDB
+- **Advanced Rich Editor:** Clipboard screenshot paste (`Ctrl+V` / image compression), smart `.md` paste conversion & Raw `MD` editor, `$...$` & `$$...$$` `KaTeX` LaTeX math equations, and `.md`/`.txt`/`.html` export.
+
+## Verified Platform Constraints (For Accurate Answers)
+
+- Desktop Chrome and Edge display a mandatory thin browser origin header above external `Document Picture-in-Picture` windows for anti-phishing security.
+- Mobile browsers do not support `Document Picture-in-Picture`, so mobile Float opens a read-only `<video>` OS Picture-in-Picture overlay while Chrome remains open in the background; installing as a PWA enables editable Android Split Screen / Pop-up View.

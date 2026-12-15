@@ -27,8 +27,9 @@ Floating-Notes/
 │
 ├── public/
 │   ├── icon.svg                               # Monochrome overlapping Copy/Layers PWA & favicon badge
+│   ├── llms.txt                               # GEO / AI search factual specification (llmstxt.org format)
 │   ├── manifest.json                          # PWA manifest (#09090b monochrome, window-controls-overlay, standalone)
-│   ├── preview.png                            # Live UI showcase screenshot embedded in README.md
+│   ├── preview.png                            # Live UI showcase screenshot (OpenGraph + README.md)
 │   └── *.svg                                  # Static SVG assets
 │
 └── src/
@@ -43,12 +44,16 @@ Floating-Notes/
     │   │   └── temp/
     │   │       └── notes/route.ts             # Silent background IP-scoped temporary notes (6-min TTL in MongoDB or memory fallback)
     │   ├── floating/
+    │   │   ├── layout.tsx                     # Sets robots noindex/nofollow for detached /floating popup frame
     │   │   └── page.tsx                       # Desktop popup fallback editor (single-layer canvas, /floating?noteId=...&title=...)
+    │   ├── guide/
+    │   │   └── page.tsx                       # Static SSR SEO/GEO Guide, comparison matrix & FAQ page (/guide)
     │   ├── favicon.ico                        # Fallback favicon
     │   ├── globals.css                        # Tailwind v4 import, Light/Dark CSS tokens, .no-scrollbar, .ProseMirror (img, a, KaTeX)
-    │   ├── layout.tsx                         # Root server layout: Geist fonts, katex.min.css, metadata, manifest, ThemeProvider -> AuthProvider
+    │   ├── layout.tsx                         # Root server layout: SEO Metadata, JSON-LD @graph (IncodeBD + FAQPage), KaTeX CSS, Theme/Auth
     │   ├── page.tsx                           # Home ("/") shell: WorkspaceCoordinator + Sidebar + Editor + WorkspaceModal + FloatingMiniPad
-    │   └── sitemap.ts                         # Next.js MetadataRoute.Sitemap returning https://floating-notes.vercel.app
+    │   ├── robots.ts                          # Dynamic /robots.txt allowing crawlers & AI bots on / and /guide, disallowing /api & /floating
+    │   └── sitemap.ts                         # Dynamic /sitemap.xml driven by SITE_URL (/ and /guide)
     │
     ├── components/
     │   ├── AuthProvider.tsx                   # Client NextAuth <SessionProvider refetchInterval={300}> wrapper
@@ -80,6 +85,7 @@ Floating-Notes/
     │   ├── migrate.ts                         # Client cloud REST wrappers for Account (/api/notes), Keyword (/api/keyword/*), & Guest Temp (/api/temp/notes)
     │   ├── note-mapper.ts                     # Shared server note serializer, ObjectId validator & partial patch builder
     │   ├── noteColors.ts                      # Shared 6-color note accent palette & hex lookup helper
+    │   ├── site.ts                            # Centralized SEO/GEO constants, domain switcher (NEXT_PUBLIC_SITE_URL) & IncodeBD credit
     │   ├── temp-server.ts                     # Client IP extraction, SHA-256 hashing, 6-min TTL constants & in-memory fallback store
     │   └── workspaceActions.ts                # Unified imperative store+cloud actions (0ms Zustand updates + debounced remote sync + guest merge)
     │

@@ -700,11 +700,14 @@ export default function Sidebar() {
               <Copy size={14} strokeWidth={2.2} />
             </span>
             <div>
-              <h1 className="font-bold text-sm tracking-tight leading-none" style={{ color: 'var(--text)' }}>
+              <span
+                className="block font-bold text-sm tracking-tight leading-none"
+                style={{ color: 'var(--text)' }}
+              >
                 FloatNote
-              </h1>
+              </span>
               <span className="text-[10px]" style={{ color: 'var(--text-muted)' }}>
-                Always-on-top notes
+                By IncodeBD
               </span>
             </div>
           </div>
