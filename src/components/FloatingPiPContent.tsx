@@ -51,7 +51,7 @@ export default function FloatingPiPContent({
 
   const editor = useEditor({
     immediatelyRender: false,
-    extensions: createNoteExtensions('Write note... (paste image / $LaTeX$ / .md)', [1, 2]),
+    extensions: createNoteExtensions('Write note... (paste image / $LaTeX$ / .md)'),
     content: activeNote?.content || '',
     editorProps: {
       attributes: {

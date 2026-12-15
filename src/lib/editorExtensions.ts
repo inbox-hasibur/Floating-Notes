@@ -1,23 +1,43 @@
 import StarterKit from '@tiptap/starter-kit';
 import Placeholder from '@tiptap/extension-placeholder';
 import Underline from '@tiptap/extension-underline';
-import ImageExtension from '@tiptap/extension-image';
+import { TextStyle, FontSize } from '@tiptap/extension-text-style';
 import type { Editor } from '@tiptap/react';
+import { ResizableImage } from './imageExtension';
 import { InlineMath, BlockMath } from './mathExtension';
 import { extractImageFiles, fileToCompressedDataUrl } from './imageHelper';
 import { looksLikeMarkdown, markdownToHtml } from './markdownHelper';
 
+export const HEADING_LEVELS = [1, 2, 3, 4, 5, 6] as const;
+export const FONT_SIZE_PRESETS = [
+  '12px',
+  '14px',
+  '16px',
+  '18px',
+  '20px',
+  '24px',
+  '28px',
+  '32px',
+  '40px',
+  '48px',
+] as const;
+
 /**
  * Shared TipTap extensions across main editor, Document PiP, popup, and mobile mini-pad.
  */
-export function createNoteExtensions(placeholder: string, headingLevels: (1 | 2 | 3)[] = [1, 2, 3]) {
+export function createNoteExtensions(
+  placeholder: string,
+  headingLevels: (1 | 2 | 3 | 4 | 5 | 6)[] = [1, 2, 3, 4, 5, 6]
+) {
   return [
     StarterKit.configure({
       heading: { levels: headingLevels },
     }),
     Placeholder.configure({ placeholder }),
     Underline,
-    ImageExtension.configure({
+    TextStyle,
+    FontSize,
+    ResizableImage.configure({
       inline: false,
       allowBase64: true,
     }),

@@ -39,7 +39,7 @@
 ## Why Floating Notes? (Problem & Solution)
 
 - **The Problem:** Traditional web note apps (like Google Keep) stay trapped inside browser tabs instead of staying visible side-by-side over code editors, lectures, videos, or meetings—and force account login just to jot down a quick temporary memo, risking lost scratch text across reloads.
-- **The Solution:** Inspired by Windows Sticky Notes and pinned live sports score capsules, **FloatNote** keeps everything lightweight and browser-native. Click **Float** once to pop a single-layer Always-on-Top note out over any desktop app via **Document Picture-in-Picture** (or float read-only over mobile apps via **Canvas-to-Video PiP**), start writing instantly without logging in, or connect via a passwordless **Keyword**, **Email**, or **Google**.
+- **The Solution:** Inspired by Windows Sticky Notes and pinned live sports score capsules, **FloatNote** keeps everything lightweight and browser-native. Click **Float** once to pop a single-layer Always-on-Top note out over any desktop app via **Document Picture-in-Picture** (or install as a PWA on mobile for Android Pop-up View / in-app `FloatingMiniPad`), start writing instantly without logging in, or connect via a passwordless **Keyword**, **Email**, or **Google**.
 
 ---
 
@@ -47,9 +47,9 @@
 
 - **Single-Layer Always-on-Top Floating:** Clean inline canvas directly underneath Chromium's thin origin bar—no redundant middle header layers, with quiet hover controls (`< >`, `Pin/Unpin`, `T` toolbar toggle, and `Copy .md`).
 - **Pin / Unpin & Multi-Window (2+):** Keep a note pinned **Always-on-Top**, click **Unpin** to convert it seamlessly into a normal `/floating` popup preserving position and size, or launch multiple floating note windows side-by-side with `0ms` live sync.
-- **Mobile Mini-Pad & Cross-App Video PiP:** Interactive draggable and corner-resizable touch pad (`FloatingMiniPad`), plus **Pin Over Apps** (`canvasPiP.ts`) streaming your note via `<video>` Picture-in-Picture over other phone apps.
-- **Groups & Drag-and-Drop Sorting:** Create collapsible custom groups, drag-and-drop notes to reorder inside any group or ungrouped list, or use the quick Move / Up / Down menu on mobile.
-- **Images, Markdown (`.md`) & LaTeX Math:** Paste screenshots (`Ctrl+V`) or drag/drop compressed images, auto-convert pasted Markdown, toggle between rich WYSIWYG and raw `MD` editing, write inline/block `$LaTeX$` (`KaTeX`), and export `.md` / `.txt` / `.html`.
+- **Mobile Interactive Pad & PWA Pop-up Mode:** Draggable and corner-resizable in-app touch pad (`FloatingMiniPad`), plus 1-tap **Install App (PWA)** prompt for editable multi-app floating via Android Pop-up View / Split Screen.
+- **Groups & Drag-and-Drop Sorting:** Create Edge-style named color groups, reorder notes inside any group or ungrouped list by dragging, or move via right-click / card menus.
+- **Word-Style Toolbar, Resizable Images, Markdown & LaTeX:** Switch between `Normal` and `H1–H6` headings, type or pick custom **Font Sizes**, paste screenshots (`Ctrl+V`) with corner **drag-resize**, `25%`/`50%`/`100%` presets & 1-click **`×` delete**, auto-convert `.md` + raw `MD` mode, write `$LaTeX$` (`KaTeX`), and export `.md` / `.txt` / `.html`.
 - **Zero-Friction Guest Notes + 3 Access Options:** Guest notes survive tab reloads via `localStorage` + silent IP-scoped backup (`/api/temp/notes`), or switch anytime to passwordless **Keyword**, **Email + Password**, or **Google OAuth**.
 
 ---
@@ -61,8 +61,7 @@
 | **Document PiP (Default Float)** | Desktop Chrome / Edge | OS-level Always-on-Top interactive editor over any app |
 | **Normal Popup (`/floating`)** | Desktop (Unpinned / Firefox) | Regular unpinned OS windows; open 2+ notes side-by-side |
 | **Interactive Mini-Pad** | Mobile / Popup Blocked | Touch-draggable & corner-resizable editor card inside viewport |
-| **Canvas-to-Video PiP** | Android / iOS Browsers | Read-only live `<video>` PiP overlay floating over other mobile apps |
-| **Installed PWA App** | Chrome / Edge / Android | Standalone app window (`window-controls-overlay`) without URL bar |
+| **Installed PWA App** | Chrome / Edge / Android | Standalone window (`window-controls-overlay`); editable OS Pop-up View on Android |
 
 | Workspace Access | Security Model | Ideal Use Case |
 | :--- | :--- | :--- |
@@ -80,7 +79,7 @@
 | **Framework & UI** | [Next.js 16](https://nextjs.org/) (`16.2.9` App Router, Turbopack), [React 19](https://react.dev/) | Server routes, `/floating` popup route, and fast client rendering |
 | **Language & Styling** | [TypeScript 5](https://www.typescriptlang.org/) & [Tailwind CSS 4](https://tailwindcss.com/) | Strict type safety and balanced monochromatic Light/Dark tokens (`globals.css`) |
 | **Editor & Math** | [TipTap 3](https://tiptap.dev/) & [KaTeX](https://katex.org/) | Shared rich-text extensions, compressed image paste, raw `MD`, and `$LaTeX$` nodes |
-| **Floating Engine** | `Document Picture-in-Picture API`, `BroadcastChannel`, `canvas.captureStream()` | Cross-app Always-on-Top portals, unpinned popups, `0ms` sync, and mobile video PiP |
+| **Floating Engine** | `Document Picture-in-Picture API`, `BroadcastChannel`, PWA `beforeinstallprompt` | Desktop Always-on-Top portals, unpinned popups, `0ms` sync, and installable mobile PWA |
 | **Client State** | [Zustand 5](https://zustand-demo.pmnd.rs/) (`persist`) | Instant in-memory updates, custom groups, `sortOrder`, and `localStorage` persistence |
 | **Auth & Database** | [NextAuth.js v4](https://next-auth.js.org/), `bcryptjs`, [MongoDB / Mongoose 9](https://mongoosejs.com/) | Private accounts, Keyword spaces, and TTL temporary guest notes (+ local memory fallback) |
 | **Testing & QA** | Node Built-in Test Runner (`node --test`), TypeScript `tsc`, ESLint 9 | Automated unit verification in [`src/lib/core.test.ts`](src/lib/core.test.ts) |

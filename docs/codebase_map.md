@@ -59,24 +59,25 @@ Floating-Notes/
     │   ├── AuthProvider.tsx                   # Client NextAuth <SessionProvider refetchInterval={300}> wrapper
     │   ├── Editor.tsx                         # Main writing canvas: Rich / Raw MD toggle, group selector, Image/LaTeX/Export, live PiP sync
     │   ├── FloatingDock.tsx                   # Unified Float/Dock (Layers), Pin-on-top promotion & multi-window popup coordinator
-    │   ├── FloatingMiniPad.tsx                # Mobile / popup-blocked interactive card + Canvas-to-Video PiP ("Pin Over Apps") trigger
+    │   ├── FloatingMiniPad.tsx                # Interactive mobile/fallback draggable & resizable mini-pad editor
     │   ├── FloatingPiPContent.tsx             # Single-layer Document PiP portal (inline title, hover Pin/T/Copy pills, 0ms sync)
-    │   ├── FloatingToolbar.tsx                # Shared compact monochromatic formatting toolbar across PiP, /floating popup, and FloatingMiniPad
-    │   ├── Sidebar.tsx                        # Responsive drawer/rail: Edge-style named/colored group pills, right-click & drag-drop sorting, multi-window launch
+    │   ├── FloatingToolbar.tsx                # Shared compact monochrome formatting toolbar across PiP, /floating & MiniPad
+    │   ├── FontHeadingControls.tsx            # Shared Word-style Normal/H1-H6 heading dropdown & editable px Font Size combobox
+    │   ├── Sidebar.tsx                        # Edge-style named/colored groups, drag-drop sorting, multi-window & PWA install bar
     │   ├── ThemeProvider.tsx                  # Client next-themes provider (attribute="class", defaultTheme="dark", enableSystem=false)
     │   ├── WorkspaceCoordinator.tsx           # Hydrates Account, Keyword, or background IP guest notes on mount / session changes
     │   └── WorkspaceModal.tsx                 # Monochromatic 3-tab Access modal: Keyword (No Password), Email Login/Register, Google OAuth
     │
     ├── lib/
     │   ├── auth.ts                            # Server getAuthOptions(), isGoogleAuthEnabled(), resolveAuthSecret()
-    │   ├── canvasPiP.ts                       # Mobile Canvas-to-Video PiP stream engine for floating read-only notes over other phone apps
-    │   ├── core.test.ts                       # Node built-in test suite (keyword, markdown/math/exporter, temp IP store, mapper, store)
+    │   ├── core.test.ts                       # Node built-in test suite (keyword, H1-H6 markdown/math/exporter, temp IP, mapper, store)
     │   ├── db/
     │   │   ├── mongodb.ts                     # Cached Mongoose connection helper dbConnect() using process.env.MONGODB_URI
     │   │   └── mongodbClient.ts               # Cached MongoClient promise helper getClientPromise() for adapter & raw auth queries
-    │   ├── editorExtensions.ts                # Shared createNoteExtensions(), handleRichPaste(), handleRichDrop() (images + Markdown + LaTeX)
-    │   ├── exporter.ts                        # htmlToMarkdown(), htmlToPlainText(), wrapHtml(), exportAsMarkdown/PlainText/Html (image & LaTeX aware)
+    │   ├── editorExtensions.ts                # Shared extensions: H1-H6, TextStyle, FontSize, ResizableImage, InlineMath, BlockMath + paste/drop
+    │   ├── exporter.ts                        # htmlToMarkdown(), htmlToPlainText(), wrapHtml() supporting H1-H6, images & LaTeX
     │   ├── floating.ts                        # Document PiP launcher (disallowReturnToOpener + <base> DOM stylesheet cloning), popup fallback, BroadcastChannel
+    │   ├── imageExtension.tsx                 # Custom TipTap ResizableImage NodeView (drag-resize grip, 25%/50%/100% presets, × delete button)
     │   ├── imageHelper.ts                     # extractImageFiles() & client canvas image compressor fileToCompressedDataUrl()
     │   ├── keyword.ts                         # Isomorphic keyword normalization, validation, strength scoring & random generator
     │   ├── keyword-server.ts                  # Server SHA-256 keyword hashing & request cookie/header extractor
@@ -107,8 +108,8 @@ Floating-Notes/
 | Item | Details |
 |---|---|
 | **Framework & UI** | Next.js `16.2.9` (App Router), React `19.2.4`, TypeScript `^5`, Tailwind CSS `^4` (`@tailwindcss/postcss`), `lucide-react` `^1.21.0`, `next-themes` `^0.4.6` |
-| **Editor, Images & Math** | TipTap `^3.27.1` (`@tiptap/react`, `StarterKit`, `Placeholder`, `Underline`, `@tiptap/extension-image`), custom `InlineMath`/`BlockMath` (`src/lib/mathExtension.tsx`), `katex` `^0.16.21` |
-| **Floating & Mobile PiP** | `Document Picture-in-Picture API`, `BroadcastChannel`, `HTMLCanvasElement.captureStream()` -> `<video>.requestPictureInPicture()` (`src/lib/canvasPiP.ts`), PWA `window-controls-overlay` |
+| **Editor, Images & Math** | TipTap `^3.27.1` (`StarterKit` H1–H6, `TextStyle`, `FontSize`, `Placeholder`, `Underline`, `ResizableImage`), custom `InlineMath`/`BlockMath`, `katex` `^0.16.21` |
+| **Floating & PWA Engine** | `Document Picture-in-Picture API`, `BroadcastChannel`, PWA `beforeinstallprompt` & `window-controls-overlay` |
 | **State & Sync** | Zustand `^5.0.14` (`persist` with `partialize` -> `'floating-notes-storage'`), 0ms store + `800ms` debounced server sync |
 | **Auth & DB** | `next-auth` `^4.24.14`, `@auth/mongodb-adapter` `^3.11.2`, `bcryptjs` `^3.0.3`, `mongodb` `^6.10.0`, `mongoose` `^9.7.2` + `temp-server.ts` memory fallback |
 | **Env Vars** | `MONGODB_URI`, `NEXTAUTH_SECRET`, `NEXTAUTH_URL`, optional `GOOGLE_ID` & `GOOGLE_SECRET` (see `.env.example`) |
@@ -122,8 +123,7 @@ Floating-Notes/
 flowchart TD
     BrowserMain["Main Workspace (src/app/page.tsx)"]
     PiPWindow["Single-Layer Document PiP\n(createPortal -> FloatingPiPContent)"]
-    MobileMiniPad["Mobile/Fallback MiniPad\n(FloatingMiniPad.tsx)"]
-    MobileVideoPiP["Mobile Cross-App Video PiP\n(canvasPiP.ts -> video.requestPictureInPicture)"]
+    MobileMiniPad["Mobile In-App MiniPad\n(FloatingMiniPad.tsx)"]
     PopupWindow["Desktop Popup Fallback\n(/floating -> src/app/floating/page.tsx)"]
     LocalStore["localStorage\nkey: 'floating-notes-storage'"]
     BChannel["BroadcastChannel\n'floatnote-sync'"]
@@ -167,7 +167,6 @@ flowchart TD
     BrowserMain <--> Store
     PiPWindow <--> Store
     MobileMiniPad <--> Store
-    MobileMiniPad --> MobileVideoPiP
     PopupWindow <--> LocalStore
     PopupWindow <--> BChannel
     BrowserMain <--> BChannel
@@ -225,14 +224,15 @@ flowchart TD
 | `src/components/WorkspaceCoordinator.tsx` | `useNoteStore`, `workspaceActions` | `next-auth/react` (`useSession`), `sessionStorage` | `src/app/page.tsx` |
 | `src/components/WorkspaceModal.tsx` | `useNoteStore`, `keyword`, `workspaceActions` | `next-auth/react`, `fetch('/api/register')` | `src/app/page.tsx` |
 | `src/components/Sidebar.tsx` | `useNoteStore`, `exporter`, `floating`, `markdownHelper`, `noteColors`, `workspaceActions` | `next-auth/react`, `next-themes`, `File.text()` | `src/app/page.tsx` |
-| `src/components/Editor.tsx` | `useNoteStore`, `noteColors`, `exporter`, `imageHelper`, `markdownHelper`, `editorExtensions`, `floating`, `workspaceActions`, `FloatingDock` | `@tiptap/react`, `navigator.clipboard`, `document.hasFocus()` | `src/app/page.tsx` |
+| `src/components/Editor.tsx` | `useNoteStore`, `noteColors`, `exporter`, `imageHelper`, `markdownHelper`, `editorExtensions`, `floating`, `workspaceActions`, `FloatingDock`, `FontHeadingControls` | `@tiptap/react`, `navigator.clipboard`, `document.hasFocus()` | `src/app/page.tsx` |
 | `src/components/FloatingDock.tsx` | `useNoteStore`, `floating`, `FloatingPiPContent` | `react-dom` (`createPortal`), `useSyncExternalStore`, `BroadcastChannel` | `src/components/Editor.tsx` |
 | `src/components/FloatingPiPContent.tsx` | `useNoteStore`, `editorExtensions`, `exporter`, `imageHelper`, `noteColors`, `workspaceActions`, `FloatingToolbar` | `@tiptap/react`, `pipWindow.document.hasFocus()` | `FloatingDock.tsx` |
-| `src/components/FloatingMiniPad.tsx` | `useNoteStore`, `editorExtensions`, `exporter`, `imageHelper`, `noteColors`, `canvasPiP`, `workspaceActions`, `FloatingToolbar` | `@tiptap/react`, `PointerEvent` drag/resize, `next-themes` | `src/app/page.tsx` |
-| `src/components/FloatingToolbar.tsx` | None | `@tiptap/react`, `lucide-react` | `FloatingPiPContent`, `floating/page`, `FloatingMiniPad` |
+| `src/components/FloatingMiniPad.tsx` | `useNoteStore`, `editorExtensions`, `exporter`, `imageHelper`, `noteColors`, `workspaceActions`, `FloatingToolbar` | `@tiptap/react`, `PointerEvent` drag/resize | `src/app/page.tsx` |
+| `src/components/FloatingToolbar.tsx` | `FontHeadingControls` | `@tiptap/react`, `lucide-react` | `FloatingPiPContent`, `floating/page`, `FloatingMiniPad` |
+| `src/components/FontHeadingControls.tsx` | `editorExtensions` (`HEADING_LEVELS`, `FONT_SIZE_PRESETS`) | `@tiptap/react` | `Editor`, `FloatingToolbar` |
 | `src/app/floating/page.tsx` | `floating`, `editorExtensions`, `exporter`, `imageHelper`, `migrate`, `noteColors`, `FloatingToolbar` | `@tiptap/react`, `localStorage`, `BroadcastChannel`, `document.hasFocus()` | `/floating` popup window |
-| `src/lib/canvasPiP.ts` | None | `HTMLCanvasElement.captureStream`, `HTMLVideoElement.requestPictureInPicture` | `FloatingMiniPad.tsx` |
-| `src/lib/editorExtensions.ts` | `mathExtension`, `imageHelper`, `markdownHelper` | `@tiptap/starter-kit`, `placeholder`, `underline`, `image` | `Editor`, `FloatingPiPContent`, `FloatingMiniPad`, `floating/page` |
+| `src/lib/imageExtension.tsx` | None | `@tiptap/extension-image`, `@tiptap/react` (`ReactNodeViewRenderer`) | `editorExtensions.ts` |
+| `src/lib/editorExtensions.ts` | `imageExtension`, `mathExtension`, `imageHelper`, `markdownHelper` | `@tiptap/starter-kit`, `extension-text-style`, `placeholder`, `underline` | `Editor`, `FloatingPiPContent`, `FloatingMiniPad`, `floating/page` |
 | `src/lib/mathExtension.tsx` | None | `@tiptap/core`, `@tiptap/react`, `katex` | `editorExtensions.ts` |
 | `src/lib/imageHelper.ts` | None | `FileReader`, `HTMLCanvasElement`, `Image` | `editorExtensions.ts`, `Editor`, `FloatingPiPContent`, `floating/page` |
 | `src/lib/markdownHelper.ts` | None | Pure regex/parser helpers | `editorExtensions.ts`, `Editor`, `Sidebar`, `core.test.ts` |
@@ -275,19 +275,20 @@ flowchart TD
 - **`extractClientIp(request)` & `hashClientIp(ip)`:** Reads `x-forwarded-for` / `x-real-ip` / `cf-connecting-ip`, normalizes localhost IPv6, hashes with SHA-256.
 - **Storage Routing:** MongoDB `Note` (`ownerType: 'temp'`, `ipHash`, `expiresAt` TTL index) when `MONGODB_URI` is set, or `globalThis.__floatnoteTempStore` in-memory map when unset locally.
 
-### 5.3 Advanced Editor: Images, Markdown & LaTeX (`imageHelper.ts`, `markdownHelper.ts`, `mathExtension.tsx`, `editorExtensions.ts`)
-- **`imageHelper.ts`:** `extractImageFiles()` + `fileToCompressedDataUrl()` (canvas WebP/JPEG compression above 140 KB, max width 1200px).
-- **`markdownHelper.ts`:** `looksLikeMarkdown()` + `markdownToHtml()` (headings, lists, code blocks, images, links, `$inline$` & `$$block$$` math).
+### 5.3 Advanced Editor: Images, Word Formatting, Markdown & LaTeX (`imageHelper.ts`, `imageExtension.tsx`, `FontHeadingControls.tsx`, `markdownHelper.ts`, `mathExtension.tsx`, `editorExtensions.ts`)
+- **`imageHelper.ts` & `imageExtension.tsx`:** `fileToCompressedDataUrl()` compresses screenshots/dropped photos above 140 KB; `ResizableImage` wraps TipTap images in an interactive `NodeViewWrapper` with bottom-right drag-to-resize grip, `25%` / `50%` / `100%` quick presets, and a `×` remove button (`width` attribute persisted in HTML).
+- **`FontHeadingControls.tsx`:** Word-style `Normal / H1–H6` heading selector + editable pixel **Font Size** input & presets backed by `@tiptap/extension-text-style` (`TextStyle` + `FontSize`), shared between `Editor.tsx` and `FloatingToolbar.tsx`.
+- **`markdownHelper.ts`:** `looksLikeMarkdown()` + `markdownToHtml()` supporting `H1–H6`, lists, code blocks, images, links, `$inline$` & `$$block$$` math.
 - **`mathExtension.tsx`:** `InlineMath` (`$...$` InputRule) and `BlockMath` (`$$...$$` InputRule) rendered with `katex.renderToString` and click-to-edit NodeViews.
-- **`editorExtensions.ts`:** `createNoteExtensions()`, `handleRichPaste()`, `handleRichDrop()`.
-- **`exporter.ts`:** `htmlToMarkdown()`, `htmlToPlainText()`, `wrapHtml()`, preserving images and LaTeX syntax cleanly.
+- **`editorExtensions.ts`:** `createNoteExtensions()`, `HEADING_LEVELS`, `FONT_SIZE_PRESETS`, `handleRichPaste()`, `handleRichDrop()`.
+- **`exporter.ts`:** `htmlToMarkdown()`, `htmlToPlainText()`, `wrapHtml()`, preserving H1–H6 headings, images, and LaTeX syntax cleanly.
 
-### 5.4 Single-Layer Floating Surfaces, Pin/Unpin, Multi-Window & Mobile Canvas PiP (`floating.ts`, `canvasPiP.ts`, `FloatingDock.tsx`, `FloatingPiPContent.tsx`, `FloatingMiniPad.tsx`, `floating/page.tsx`)
-- **`FloatingDock.tsx`:** Single **`Float`** (`Layers` icon) / **`Dock`** (or **`Dock (N)`** when multiple windows are active) primary control. Desktop Chromium opens Document PiP (`350x270`, `disallowReturnToOpener: true`, cloning `<link>`/`<style>` nodes and `body.className` via `copyStylesToWindow()`); non-PiP desktop browsers open `/floating`; mobile viewports directly trigger `openGlobalCanvasPiP()` (`<video>` OS PiP outside Chrome) without spawning a duplicate in-page `FloatingMiniPad` when OS PiP succeeds (falling back to `FloatingMiniPad` only if OS Video PiP is unavailable/blocked). Tracks `videoPipActive` via `subscribeGlobalCanvasPiP`, multi-window `/floating` popups via `openPopupsRef` + `openPopupIds`, and surfaces a 1-click **"Pin on top"** pill whenever a popup broadcasts `'request-repin'`.
+### 5.4 Single-Layer Floating Surfaces, Pin/Unpin, Multi-Window & Mobile MiniPad (`floating.ts`, `FloatingDock.tsx`, `FloatingPiPContent.tsx`, `FloatingMiniPad.tsx`, `floating/page.tsx`)
+- **`FloatingDock.tsx`:** Single **`Float`** (`Layers` icon) / **`Dock`** (or **`Dock (N)`** when multiple windows are active) primary control. Desktop Chromium opens Document PiP (`350x270`, `disallowReturnToOpener: true`, cloning `<link>`/`<style>` nodes and `body.className` via `copyStylesToWindow()`); non-PiP desktop browsers open `/floating`; mobile viewports toggle the interactive draggable/resizable `FloatingMiniPad.tsx` inside the viewport. Tracks multi-window `/floating` popups via `openPopupsRef` + `openPopupIds`, and surfaces a 1-click **"Pin on top"** pill whenever a popup broadcasts `'request-repin'`.
 - **Pin / Unpin Handoff (`PiP` <-> `/floating`):** `FloatingPiPContent.tsx` renders an inline `Pin` pill beside `T` and `Copy`; clicking **Unpin** captures PiP bounds (`innerWidth`, `innerHeight`, `screenX`, `screenY`), opens `/floating?noteId=...` as an unpinned OS popup window (no focus-stealing interval), and closes PiP. Inside `/floating/page.tsx`, clicking `Pin` emits `'request-repin'` over `BroadcastChannel`, triggering **"Pin on top"** promotion in `FloatingDock.tsx` which also broadcasts `'close-popup'` once promoted.
 - **2+ Floating Windows & Zero-Loop Sync:** Desktop users can keep Document PiP open alongside multiple `/floating?noteId=...` windows (launched via `FloatingDock` or `Sidebar.tsx` card hover `ExternalLink` button). `workspaceActions.ts` (`updateAndSyncNote`) and `/floating/page.tsx` broadcast `'note-updated'` over `'floatnote-sync'`, while `Editor.tsx` (`applyIncoming`) updates any `noteId` in `useNoteStore` immediately and scopes DOM editor replacement via `document.hasFocus()` + `{ emitUpdate: false }`.
 - **No Redundant Mid Header Layer:** `FloatingPiPContent.tsx` and `/floating/page.tsx` omit any secondary `34px` header strip (`⋮⋮`, border line, duplicate `X`). The editable title (`● Title`) and hover-only action pills (`< >`, `Pin`, `T`, `Copy`) sit inside the top of the note canvas directly below the browser's single top origin strip, with `FloatingToolbar` collapsed by default until `T` is toggled.
-- **`FloatingMiniPad.tsx` + `src/lib/canvasPiP.ts`:** Interactive draggable/resizable overlay for mobile/fallback viewports synced with the shared singleton OS `<video>` Picture-in-Picture session (`openGlobalCanvasPiP`, `updateGlobalCanvasPiP`, `closeGlobalCanvasPiP`, `subscribeGlobalCanvasPiP`), rendering notes onto a live `640x360` `<canvas>` stream (`requestFrame` + 1s heartbeat) so notes remain floating over other mobile apps while Chrome stays open in background.
+- **`FloatingMiniPad.tsx`:** Interactive draggable/resizable overlay for mobile/fallback viewports synced at `0ms` with the main workspace; paired with the `beforeinstallprompt` **Install App (PWA)** prompt in `Sidebar.tsx` for Android Split Screen & Pop-up View multitasking.
 
 ### 5.5 Auth & Keyword APIs (`auth.ts`, `/api/keyword/*`, `/api/notes`, `/api/register`)
 - **`src/lib/auth.ts`:** `resolveAuthSecret()` returns `NEXTAUTH_SECRET` / `AUTH_SECRET` or an ephemeral CSPRNG secret when unset locally so `/api/auth/*` and `/api/notes` return clean `200`/`401` instead of `500`.
@@ -304,8 +305,7 @@ Click "Float" in Editor (FloatingDock.tsx)
   ├─> Desktop Non-PiP (Firefox / older browsers):
   │     Opens /floating popup -> BroadcastChannel + localStorage sync
   └─> Mobile / Popup Blocked:
-        Single tap on Float -> triggers openGlobalCanvasPiP() (sole OS Video PiP window over other apps; live updates synced as you type in Chrome)
-                          -> opens FloatingMiniPad ONLY if OS Video PiP is unsupported/blocked
+        Toggles interactive FloatingMiniPad (or use Installed PWA -> Android Pop-up View / Split Screen to float editable above any app)
 ```
 
 ---
@@ -314,7 +314,7 @@ Click "Float" in Editor (FloatingDock.tsx)
 
 ### 7.1 Browser Platform Limits (Documented Architectural Facts)
 - **Chromium Origin Strip on Document PiP (and Wasm Reality):** Chrome and Edge enforce an OS-level origin strip (`https://floating-notes.vercel.app`) on external `documentPictureInPicture` windows and popups for anti-phishing protection; browser JavaScript or WebAssembly (even compiled from Rust, C++, or C) executes inside the browser sandbox and cannot hide, shrink, or restyle that browser frame. Only an optional external native OS shell (e.g., a lightweight **Rust/Tauri WebView2** or **C++ WebView2** companion wrapper rendering `https://floating-notes.vercel.app`) can turn off OS window decorations (`decorations: false`) completely.
-- **Mobile Video PiP & Background Process Constraint:** Mobile OS `<video>` PiP (`canvasPiP.ts`) floats notes outside Chrome over other apps as long as Chrome stays alive in the background (without needing Android's `Display over other apps` permission, assuming OS Picture-in-Picture isn't disabled for Chrome in Android Settings). Swiping/closing Chrome completely terminates the web runtime, whereas Google Search's FIFA score uses a pre-installed Android system Google App overlay. Mobile Video PiP is also read-only; tapping back into Chrome edits text inside `FloatingMiniPad` or the main editor.
+- **Mobile Cross-App Floating Constraint:** Mobile browsers do not implement `Document Picture-in-Picture`, and Android `<video>` PiP is strictly read-only. For true editable cross-app floating on mobile, install the FloatNote PWA (`beforeinstallprompt` or Chrome Menu) and open it via Android **Pop-up view** or **Split screen**.
 - **PWA Desktop App Mode:** Installing via Chrome/Edge ("Install page as app") launches the main app using `window-controls-overlay` / `standalone` without the main browser address bar.
 
 ### 7.2 Where to Implement Future Changes
@@ -322,8 +322,8 @@ Click "Float" in Editor (FloatingDock.tsx)
 | Target Feature | Exact File(s) to Update |
 |---|---|
 | Adjust IP temporary backup TTL | Update `TEMP_NOTE_TTL_MS` in `src/lib/temp-server.ts`. |
-| Add TipTap extension or toolbar button | `src/lib/editorExtensions.ts`, `src/components/Editor.tsx`, `src/components/FloatingToolbar.tsx`. |
-| Customize mobile Video PiP rendering | `drawNoteFrame()` / canvas dimensions in `src/lib/canvasPiP.ts`. |
+| Add TipTap extension, heading levels, or toolbar control | `src/lib/editorExtensions.ts`, `src/components/FontHeadingControls.tsx`, `src/components/Editor.tsx`, `src/components/FloatingToolbar.tsx`. |
+| Customize image resize presets or node view | `src/lib/imageExtension.tsx`. |
 | Customize PiP or MiniPad layout | `src/lib/floating.ts`, `src/components/FloatingDock.tsx`, `src/components/FloatingPiPContent.tsx`, `src/components/FloatingMiniPad.tsx`, `src/app/floating/page.tsx`. |
 | Customize sidebar grouping or drag-sort behavior | `src/store/useNoteStore.ts`, `src/components/Sidebar.tsx`, `src/lib/workspaceActions.ts`, `src/lib/note-mapper.ts`, `src/models/Note.ts`. |
 | Restyle Access / Quick-Access modal | `src/components/WorkspaceModal.tsx` and tokens in `src/app/globals.css`. |

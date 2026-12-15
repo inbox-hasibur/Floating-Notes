@@ -87,7 +87,7 @@ export default function GuidePage() {
               <tbody className="divide-y" style={{ borderColor: 'var(--border)' }}>
                 <tr>
                   <td className="p-3 font-medium">Float Above Other Apps</td>
-                  <td className="p-3">Yes (Document PiP, Multi-Window &amp; Mobile Video PiP)</td>
+                  <td className="p-3">Yes (Desktop Document PiP, Multi-Window &amp; Mobile PWA Pop-up View)</td>
                   <td className="p-3" style={{ color: 'var(--text-muted)' }}>Stuck in browser tab</td>
                   <td className="p-3" style={{ color: 'var(--text-muted)' }}>Windows only</td>
                 </tr>
@@ -155,10 +155,10 @@ export default function GuidePage() {
               className="p-4 rounded-xl space-y-1.5"
               style={{ background: 'var(--bg-card)', border: '1px solid var(--border)' }}
             >
-              <h3 className="text-sm font-semibold">4. Screenshots, Markdown (.md) &amp; LaTeX</h3>
+              <h3 className="text-sm font-semibold">4. Word-Style Formatting, Resizable Images &amp; LaTeX</h3>
               <p className="text-xs leading-relaxed" style={{ color: 'var(--text-muted)' }}>
-                Paste images directly from clipboard, import or edit Markdown source, render inline
-                or block LaTeX equations with KaTeX, and export cleanly to .md, .txt, or .html.
+                Format headings (H1&ndash;H6) and custom pixel font sizes, drag to resize or delete
+                pasted images, import Markdown source, render KaTeX equations, and export cleanly.
               </p>
             </div>
           </div>
@@ -176,9 +176,9 @@ export default function GuidePage() {
               </dt>
               <dd className="text-xs leading-relaxed" style={{ color: 'var(--text-muted)' }}>
                 On desktop Chrome and Edge, FloatNote uses the browser Document Picture-in-Picture
-                API to detach your note into a resizable always-on-top window. On mobile Chrome,
-                tapping Float uses Canvas-to-Video Picture-in-Picture while Chrome remains in the
-                background, or you can install the PWA for Android Split Screen or Pop-up View.
+                API to detach your note into a resizable, editable always-on-top window. On mobile
+                phones, FloatNote includes an interactive in-app Floating Mini-Pad and installs as a
+                PWA so you can open it in Android Pop-up View or Split Screen above any app.
               </dd>
             </div>
             <div

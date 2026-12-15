@@ -41,7 +41,13 @@ import {
   ArrowUp,
   ArrowDown,
   Check,
+  Download,
 } from 'lucide-react';
+
+interface BeforeInstallPromptEvent extends Event {
+  prompt: () => Promise<void>;
+  userChoice: Promise<{ outcome: 'accepted' | 'dismissed' }>;
+}
 
 function formatRelativeTime(ts: number): string {
   const diffSec = Math.max(0, Math.floor((Date.now() - ts) / 1000));
@@ -133,6 +139,7 @@ export default function Sidebar() {
   const [cardNewGroupColor, setCardNewGroupColor] = useState<NoteColor>('default');
 
   const [dragNoteId, setDragNoteId] = useState<string | null>(null);
+  const [installPrompt, setInstallPrompt] = useState<BeforeInstallPromptEvent | null>(null);
   const [dropTarget, setDropTarget] = useState<{
     group: string;
     index: number;
@@ -152,6 +159,15 @@ export default function Sidebar() {
       editInputRef.current.select();
     }
   }, [editingTitleId]);
+
+  useEffect(() => {
+    const onBeforeInstall = (e: Event) => {
+      e.preventDefault();
+      setInstallPrompt(e as BeforeInstallPromptEvent);
+    };
+    window.addEventListener('beforeinstallprompt', onBeforeInstall);
+    return () => window.removeEventListener('beforeinstallprompt', onBeforeInstall);
+  }, []);
 
   useEffect(() => {
     if (groupPopoverName && popoverInputRef.current) {
@@ -1199,6 +1215,30 @@ export default function Sidebar() {
             </>
           )}
         </div>
+
+        {installPrompt && (
+          <div
+            className="px-3 py-2 border-t flex items-center justify-between gap-2 text-[11px] shrink-0"
+            style={{ background: 'var(--bg-alt)', borderColor: 'var(--border)' }}
+          >
+            <span className="truncate" style={{ color: 'var(--text-muted)' }}>
+              Install PWA (Pop-up ready)
+            </span>
+            <button
+              type="button"
+              onClick={async () => {
+                await installPrompt.prompt();
+                await installPrompt.userChoice;
+                setInstallPrompt(null);
+              }}
+              className="inline-flex items-center gap-1 px-2 py-1 rounded-md text-[10.5px] font-semibold cursor-pointer shrink-0"
+              style={{ background: 'var(--text)', color: 'var(--bg)' }}
+            >
+              <Download size={11} />
+              Install
+            </button>
+          </div>
+        )}
 
         <div
           className="px-3.5 py-2.5 border-t flex items-center justify-between text-[11px] shrink-0"

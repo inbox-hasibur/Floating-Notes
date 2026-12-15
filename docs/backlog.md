@@ -7,7 +7,7 @@
 1. **Pure-Web Always-On-Top Floating Widget (Desktop & Mobile):**
    - Desktop Chromium users float any note in an OS-level Always-on-Top window (`Document Picture-in-Picture` with `disallowReturnToOpener: true`, zero redundant mid-header layer—title and subtle hover pills sit directly inside the note canvas, `T` expands the formatting toolbar only when needed).
    - Non-PiP desktop browsers fall back to `/floating` popup window with the same single-layer clean canvas.
-   - Mobile users get an interactive in-viewport `FloatingMiniPad.tsx` plus an optional **Canvas-to-Video PiP** (`src/lib/canvasPiP.ts`) action (`PictureInPicture2`) that streams the live note over other phone apps via native `<video>` PiP.
+   - Mobile users get the interactive draggable/resizable `FloatingMiniPad.tsx` plus a 1-tap `beforeinstallprompt` PWA install prompt so the full editable app runs in Android Pop-up View or Split Screen above any app.
    - PWA manifest (`public/manifest.json`) supports `"display_override": ["window-controls-overlay", "standalone"]` for desktop/Android app-mode installation without an address bar.
    - Live bidirectional sync (`0ms` Zustand update + `document.hasFocus()` / scoped ref focus guards + `{ emitUpdate: false }`).
 2. **Seamless Guest Temporary Notes + 3 Access Options (`WorkspaceModal.tsx`):**
@@ -30,19 +30,21 @@
 - [x] Unified `workspaceActions.ts` for 0ms instant UI updates + 800ms debounced remote persistence
 - [ ] Optional per-note password lock inside private accounts
 
-**Single-Layer Floating Engine, Mobile Video PiP & PWA**
+**Single-Layer Floating Engine, Word Formatting & PWA**
 - [x] Eliminated redundant mid header bar in `FloatingPiPContent.tsx` and `/floating/page.tsx` (inline canvas title + hover-only `< >` / `Pin` / `T` / `Copy` pills)
 - [x] Floating window **Pin / Unpin** toggle (`FloatingPiPContent.tsx` <-> `/floating` popup) and **Multi-Window (2+)** support via `FloatingDock.tsx` + `Sidebar.tsx` (`ExternalLink`)
 - [x] Instant live bidirectional sync (`0ms` Zustand + `BroadcastChannel` `'note-updated'`/`'request-repin'`/`'close-popup'`) across main editor, PiP, popups, and `FloatingMiniPad.tsx`
-- [x] Mobile Canvas-to-Video PiP (`src/lib/canvasPiP.ts`) wired directly into `FloatingDock.tsx` (1-tap mobile **Float**) and `FloatingMiniPad.tsx` (`openGlobalCanvasPiP` / `updateGlobalCanvasPiP`) for floating read-only notes over other mobile apps
+- [x] Clean mobile interactive `FloatingMiniPad.tsx` + native `beforeinstallprompt` PWA installer in `Sidebar.tsx` (dropped dummy read-only `canvasPiP.ts` video PiP hack)
+- [x] Resizable & deletable images (`src/lib/imageExtension.tsx`): drag-resize handle, `25%`/`50%`/`100%` quick presets, and `×` delete button across main editor and floating windows
+- [x] Word-style formatting controls (`src/components/FontHeadingControls.tsx`): `Normal / H1–H6` heading dropdown and editable `px` **Font Size** input + presets (`@tiptap/extension-text-style`)
 - [x] PWA `public/icon.svg` (minimal monochrome Copy/Layers emblem), `public/preview.png` README showcase capture, and `public/manifest.json` (`#09090b`, `window-controls-overlay`, `standalone`)
 - [x] Pure Black & White / Obsidian Monochrome CSS tokens (`globals.css`) across main app, editor, sidebar, modal, math blocks, and HTML exports
 - [x] Document PiP `<base>` origin injection & full `<link>`/`<style>` cloning (`copyStylesToWindow()`)
 - [ ] Optional companion Rust/Tauri WebView2 binary pointing at `https://floating-notes.vercel.app` for frameless no-link-bar capsule windows on desktop
 
 **Advanced Editor (Image Paste, Markdown `.md`, LaTeX)**
-- [x] Image paste (`Ctrl+V`), drag/drop, file upload, and client canvas compression (`imageHelper.ts` + `@tiptap/extension-image`)
-- [x] Smart Markdown paste conversion, `.md` file import/drop, Raw `MD` mode toggle, and LaTeX/image-aware `.md` export (`markdownHelper.ts`, `exporter.ts`)
+- [x] Image paste (`Ctrl+V`), drag/drop, upload, resize/delete controls, and client compression (`imageHelper.ts` + `imageExtension.tsx`)
+- [x] Smart Markdown paste conversion (`#`–`######`), `.md` file import/drop, Raw `MD` toggle, and H1–H6 / LaTeX / image `.md` export (`markdownHelper.ts`, `exporter.ts`)
 - [x] KaTeX `InlineMath` (`$...$`) and `BlockMath` (`$$...$$`) TipTap extensions with click-to-edit UI (`mathExtension.tsx`)
 - [ ] Table extension and syntax-highlighted code blocks (Lowlight/Shiki)
 

@@ -136,6 +136,7 @@ const structuredData = {
         'Zero-login temporary quick notes that survive page reloads',
         'Passwordless Keyword workspaces plus Email and Google OAuth cloud sync',
         'Microsoft Edge-style named color note groups with drag-and-drop sorting',
+        'Word-style H1-H6 heading selector, editable px Font Size control, drag-resize & delete images',
         'Clipboard screenshot paste, Markdown (.md) import/export, and KaTeX LaTeX math',
       ],
     },
@@ -172,7 +173,7 @@ const structuredData = {
           name: 'Does Floating Notes work on Android and mobile browsers?',
           acceptedAnswer: {
             '@type': 'Answer',
-            text: 'Yes. Floating Notes is mobile responsive, launches OS Video Picture-in-Picture from the mobile Float button to stay visible above other apps while Chrome runs in the background, and can be installed as a PWA for editable split-screen or pop-up view.',
+            text: 'Yes. Floating Notes is mobile responsive, installs as an editable PWA (supporting Android Pop-up View & Split Screen above other apps), and includes an interactive in-app draggable Floating Mini-Pad.',
           },
         },
         {

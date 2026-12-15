@@ -49,6 +49,10 @@ describe('markdown, math & exporter utilities', () => {
     const md = [
       '# Physics',
       '',
+      '#### Subtopic Four',
+      '',
+      '###### Note Six',
+      '',
       'Energy $E=mc^2$ and **bold**.',
       '',
       '$$\\int_0^1 x^2\\,dx = \\frac{1}{3}$$',
@@ -62,12 +66,16 @@ describe('markdown, math & exporter utilities', () => {
 
     const html = markdownToHtml(md);
     assert.match(html, /<h1>Physics<\/h1>/);
+    assert.match(html, /<h4>Subtopic Four<\/h4>/);
+    assert.match(html, /<h6>Note Six<\/h6>/);
     assert.match(html, /data-math="inline" data-latex="E=mc\^2"/);
     assert.match(html, /data-math="block" data-latex="\\int_0\^1 x\^2\\,dx = \\frac\{1\}\{3\}"/);
     assert.match(html, /<img src="https:\/\/example\.com\/a\.png" alt="chart" \/>/);
 
     const roundTripMd = htmlToMarkdown(html);
     assert.match(roundTripMd, /# Physics/);
+    assert.match(roundTripMd, /#### Subtopic Four/);
+    assert.match(roundTripMd, /###### Note Six/);
     assert.match(roundTripMd, /\$E=mc\^2\$/);
     assert.match(roundTripMd, /\$\$[\s\S]*\\int_0\^1/);
     assert.match(roundTripMd, /!\[chart\]\(https:\/\/example\.com\/a\.png\)/);

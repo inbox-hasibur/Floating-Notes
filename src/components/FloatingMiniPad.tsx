@@ -1,25 +1,16 @@
 'use client';
 
-import { useState, useRef, useEffect, useSyncExternalStore } from 'react';
+import { useState, useRef, useEffect } from 'react';
 import { useEditor, EditorContent, type Editor as TipTapEditor } from '@tiptap/react';
-import { useTheme } from 'next-themes';
 import { useNoteStore } from '@/store/useNoteStore';
 import {
   createNoteExtensions,
   handleRichDrop,
   handleRichPaste,
 } from '@/lib/editorExtensions';
-import { htmlToMarkdown, htmlToPlainText } from '@/lib/exporter';
+import { htmlToMarkdown } from '@/lib/exporter';
 import { fileToCompressedDataUrl } from '@/lib/imageHelper';
 import { getNoteAccentHex } from '@/lib/noteColors';
-import {
-  closeGlobalCanvasPiP,
-  isGlobalCanvasPiPActive,
-  isVideoPiPSupported,
-  openGlobalCanvasPiP,
-  subscribeGlobalCanvasPiP,
-  updateGlobalCanvasPiP,
-} from '@/lib/canvasPiP';
 import { updateAndSyncNote } from '@/lib/workspaceActions';
 import FloatingToolbar from './FloatingToolbar';
 import {
@@ -30,7 +21,6 @@ import {
   Type,
   Copy,
   Check,
-  PictureInPicture2,
 } from 'lucide-react';
 
 function getInitialGeometry() {
@@ -50,21 +40,13 @@ function getInitialGeometry() {
 
 function FloatingMiniPadInner() {
   const { notes, activeNoteId, setMobileFloatingOpen } = useNoteStore();
-  const { resolvedTheme } = useTheme();
   const activeNote = notes.find((n) => n.id === activeNoteId);
 
   const [collapsed, setCollapsed] = useState(false);
   const [showToolbar, setShowToolbar] = useState(false);
   const [copied, setCopied] = useState(false);
-  const [videoPipActive, setVideoPipActive] = useState(() => isGlobalCanvasPiPActive());
   const [pos, setPos] = useState(() => getInitialGeometry().pos);
   const [size, setSize] = useState(() => getInitialGeometry().size);
-
-  const videoPipSupported = useSyncExternalStore(
-    () => () => {},
-    () => isVideoPiPSupported(),
-    () => false
-  );
 
   const dragState = useRef({
     active: false,
@@ -87,16 +69,12 @@ function FloatingMiniPadInner() {
   const imageInputRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
-    return subscribeGlobalCanvasPiP(setVideoPipActive);
-  }, []);
-
-  useEffect(() => {
     activeIdRef.current = activeNoteId;
   }, [activeNoteId]);
 
   const editor = useEditor({
     immediatelyRender: false,
-    extensions: createNoteExtensions('Write note... (paste image / $LaTeX$)', [1, 2]),
+    extensions: createNoteExtensions('Write note... (paste image / $LaTeX$)'),
     content: activeNote?.content || '',
     editorProps: {
       attributes: {
@@ -122,7 +100,7 @@ function FloatingMiniPadInner() {
     editorRef.current = editor;
   }, [editor]);
 
-  // Live bidirectional sync + live redraw of mobile Canvas-to-Video PiP when active
+  // Live bidirectional sync with main workspace
   useEffect(() => {
     if (!editor || !activeNote) return;
     const isFocusedInsidePad = Boolean(
@@ -134,14 +112,7 @@ function FloatingMiniPadInner() {
     if ((noteSwitched || !isFocusedInsidePad) && editor.getHTML() !== activeNote.content) {
       editor.commands.setContent(activeNote.content || '', { emitUpdate: false });
     }
-
-    updateGlobalCanvasPiP(
-      activeNote.title,
-      htmlToPlainText(activeNote.content || ''),
-      getNoteAccentHex(activeNote.color),
-      resolvedTheme !== 'light'
-    );
-  }, [activeNote, editor, resolvedTheme]);
+  }, [activeNote, editor]);
 
   useEffect(() => {
     const onPointerMove = (e: PointerEvent) => {
@@ -203,19 +174,6 @@ function FloatingMiniPadInner() {
     } catch {}
   };
 
-  const handleToggleMobilePip = async () => {
-    if (isGlobalCanvasPiPActive()) {
-      await closeGlobalCanvasPiP();
-      return;
-    }
-    await openGlobalCanvasPiP(
-      activeNote.title,
-      htmlToPlainText(activeNote.content || ''),
-      getNoteAccentHex(activeNote.color),
-      resolvedTheme !== 'light'
-    );
-  };
-
   return (
     <div
       ref={padWrapperRef}
@@ -238,7 +196,7 @@ function FloatingMiniPadInner() {
         className="hidden"
       />
 
-      {/* Drag Header for in-viewport mobile/fallback floating */}
+      {/* Drag Header for in-viewport mobile floating */}
       <div
         onPointerDown={(e) => {
           if ((e.target as HTMLElement).closest('button, input')) return;
@@ -268,21 +226,6 @@ function FloatingMiniPadInner() {
         <div className="flex items-center gap-0.5 shrink-0">
           {!collapsed && (
             <>
-              {videoPipSupported && (
-                <button
-                  type="button"
-                  onClick={handleToggleMobilePip}
-                  className="p-1 rounded cursor-pointer"
-                  style={{
-                    background: videoPipActive ? 'var(--text)' : 'transparent',
-                    color: videoPipActive ? 'var(--bg)' : 'var(--text-muted)',
-                  }}
-                  title="Pin read-only note over other mobile apps (Video PiP)"
-                  aria-label="Pin over other apps"
-                >
-                  <PictureInPicture2 size={11.5} />
-                </button>
-              )}
               <button
                 type="button"
                 onClick={() => setShowToolbar((v) => !v)}
@@ -318,10 +261,7 @@ function FloatingMiniPadInner() {
           </button>
           <button
             type="button"
-            onClick={() => {
-              void closeGlobalCanvasPiP();
-              setMobileFloatingOpen(false);
-            }}
+            onClick={() => setMobileFloatingOpen(false)}
             className="p-1 rounded hover:opacity-80 cursor-pointer"
             style={{ color: 'var(--text-muted)' }}
             title="Dock note"

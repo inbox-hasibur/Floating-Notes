@@ -93,10 +93,33 @@ body {
 }
 
 .ProseMirror h3 {
-  font-size: 1.1em;
+  font-size: 1.12em;
   font-weight: 600;
   margin: 0.45em 0 0.2em;
   color: var(--text);
+}
+
+.ProseMirror h4 {
+  font-size: 1.02em;
+  font-weight: 600;
+  margin: 0.4em 0 0.2em;
+  color: var(--text);
+}
+
+.ProseMirror h5 {
+  font-size: 0.94em;
+  font-weight: 600;
+  margin: 0.35em 0 0.15em;
+  color: var(--text);
+}
+
+.ProseMirror h6 {
+  font-size: 0.85em;
+  font-weight: 600;
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
+  margin: 0.35em 0 0.15em;
+  color: var(--text-muted);
 }
 
 .ProseMirror ul {
@@ -170,6 +193,10 @@ body {
   border: 1px solid var(--border);
   margin: 0.75em 0;
   display: block;
+}
+
+.ProseMirror [data-node-view-wrapper] img {
+  margin: 0;
 }
 
 .ProseMirror a {

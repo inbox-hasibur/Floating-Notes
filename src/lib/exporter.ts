@@ -40,10 +40,10 @@ export function htmlToMarkdown(html: string): string {
     `![](${src})\n\n`
   );
 
-  // Headings
-  md = md.replace(/<h1[^>]*>(.*?)<\/h1>/gis, '# $1\n\n');
-  md = md.replace(/<h2[^>]*>(.*?)<\/h2>/gis, '## $1\n\n');
-  md = md.replace(/<h3[^>]*>(.*?)<\/h3>/gis, '### $1\n\n');
+  // Headings H1-H6
+  for (let level = 1; level <= 6; level++) {
+    md = md.replace(new RegExp(`<h${level}[^>]*>(.*?)</h${level}>`, 'gis'), `${'#'.repeat(level)} $1\n\n`);
+  }
 
   // Code blocks before inline code
   md = md.replace(/<pre[^>]*><code[^>]*>([\s\S]*?)<\/code><\/pre>/gi, '```\n$1\n```\n\n');
@@ -102,7 +102,7 @@ export function htmlToPlainText(html: string): string {
       `$${decodeEntities(latex)}$`
     )
     .replace(/<img[^>]*>/gi, '[Image]')
-    .replace(/<\/(?:p|div|h1|h2|h3|li|blockquote|pre)>/gi, '\n')
+    .replace(/<\/(?:p|div|h1|h2|h3|h4|h5|h6|li|blockquote|pre)>/gi, '\n')
     .replace(/<br\s*\/?>/gi, '\n');
 
   if (typeof document !== 'undefined') {

@@ -14,23 +14,23 @@ Floating Notes (`FloatNote`) is a responsive, pure-web, local-first note-taking 
 ### Why Pure Web + PWA (No Tauri / Electron `.exe`)
 While a native WebView wrapper (such as Rust/Tauri WebView2 or C++ WebView2) could hide `decorations: false` and strip the browser's anti-phishing link bar completely (which pure browser code or even Rust/C++ compiled to WebAssembly cannot do inside Chrome/Edge), the goal of **Floating Notes** is **zero-install universal web access** from any browser link (`https://floating-notes.vercel.app/`):
 1. **Desktop Cross-App Floating, Pin/Unpin & Multi-Window (`Document Picture-in-Picture` + `/floating`):** Default **Float** opens a genuine OS-level always-on-top Document PiP window above all desktop applications (`disallowReturnToOpener: true`, zero redundant mid-header bar—just the browser's single origin strip + clean note canvas with inline title & hover-only pills for `Pin`, `T`, `Copy`). Clicking **Unpin** transitions seamlessly into an unpinned `/floating` popup preserving position/size so the window behaves like a regular OS window; clicking **Pin** in a popup requests 1-click re-pinning back to PiP. Users can also open **2+ floating note windows** simultaneously from `FloatingDock` or any sidebar note card (`ExternalLink`), kept live-synced at 0ms over `BroadcastChannel` + `localStorage`.
-2. **Mobile Cross-App Floating (`Canvas-to-Video PiP` + In-App Card):** Uses `FloatingMiniPad.tsx` for interactive mobile touch editing, plus an optional **Pin Over Apps (`PictureInPicture2`)** engine (`src/lib/canvasPiP.ts`) that streams a live `<canvas>` note render through a hidden `<video>` into mobile OS Picture-in-Picture (`video.requestPictureInPicture()`) so read-only notes float over WhatsApp, YouTube, or the home screen without installing any app.
+2. **Mobile Floating & Installable PWA (`FloatingMiniPad.tsx` + Pop-up View):** Mobile viewports toggle an interactive draggable and corner-resizable in-app card (`FloatingMiniPad`), and a native `beforeinstallprompt` **Install PWA** control in `Sidebar.tsx` lets Android/iOS users install the standalone app (`manifest.json`) for OS Split Screen or Pop-up View above any app.
 3. **Installable PWA (`window-controls-overlay`):** `public/manifest.json` declares `"display_override": ["window-controls-overlay", "standalone"]` and `public/icon.svg`, enabling desktop Chrome/Edge app-mode installation without an address bar and Android split-screen/pop-up view support.
 4. **Seamless Guest Temporary Notes + 3 Access Options (`WorkspaceModal.tsx`):**
    - **Guest / Temporary Default:** Just click **New Note** and write immediately; notes persist across reloads and tabs via `localStorage` + silent IP-scoped background sync (`/api/temp/notes`, 6-minute TTL retention).
    - **Keyword (No Password):** Type any keyword and press Enter for shared-by-keyword everyday notes (`keywordHash`), paired with strength scoring and privacy advisories.
    - **Email + Password & Google OAuth:** Private authenticated MongoDB workspaces.
-5. **Advanced Rich Editor (`editorExtensions.ts`):**
-   - Clipboard screenshot pasting (`Ctrl+V`) & drag/drop image compression (`imageHelper.ts`), smart `.md` paste conversion & raw `MD` editor toggle (`markdownHelper.ts`), and KaTeX LaTeX math (`$...$` & `$$...$$`, `mathExtension.tsx`).
+5. **Word-Style Rich Editor, Resizable Images & Math (`editorExtensions.ts`):**
+   - Heading selector (`Normal / H1–H6`), editable **Font Size** (`px` combobox + presets), **drag-to-resize / preset width / `×` delete** controls on every image (`imageExtension.tsx`), clipboard screenshot pasting (`Ctrl+V`) & compression (`imageHelper.ts`), smart `.md` conversion & raw `MD` toggle (`markdownHelper.ts`), and KaTeX LaTeX math (`$...$` & `$$...$$`, `mathExtension.tsx`).
 
 ## 2. Technology Stack
 
 | Layer | Technology | Notes |
 |---|---|---|
 | **Framework & Language** | Next.js `16.2.9` (App Router), React `19.2.4`, TypeScript `^5` | Pure web + PWA architecture (no Electron/Tauri `.exe` layer) |
-| **Styling & Icons** | Tailwind CSS v4 (`@tailwindcss/postcss`), custom CSS tokens (`src/app/globals.css`), `next-themes` `^0.4.6`, `lucide-react` `^1.21.0` | Balanced Light & Dark themes with `.ProseMirror` rich typography |
-| **Rich Text, Images & Math** | TipTap `^3.27.1` (`StarterKit`, `Placeholder`, `Underline`, `@tiptap/extension-image`), custom `InlineMath`/`BlockMath` nodes, `katex` `^0.16.21` | Shared `createNoteExtensions()` across main editor and all floating surfaces |
-| **Floating & Mobile PiP** | `Document Picture-in-Picture API`, `BroadcastChannel`, `HTMLCanvasElement.captureStream()` -> `video.requestPictureInPicture()` | Desktop cross-app PiP (`FloatingPiPContent.tsx`), `/floating` popup fallback, `FloatingMiniPad.tsx`, `canvasPiP.ts` |
+| **Styling & Icons** | Tailwind CSS v4 (`@tailwindcss/postcss`), custom CSS tokens (`src/app/globals.css`), `next-themes` `^0.4.6`, `lucide-react` `^1.21.0` | Balanced Black & White Monochrome Light & Dark themes with `.ProseMirror` typography |
+| **Rich Text, Images & Math** | TipTap `^3.27.1` (`StarterKit`, `Placeholder`, `Underline`, `TextStyle`, `FontSize`, `ResizableImage`), `InlineMath`/`BlockMath`, `katex` `^0.16.21` | Word-style formatting, resizable/deletable images, H1–H6 headings & KaTeX math |
+| **Floating & PWA Engine** | `Document Picture-in-Picture API`, `BroadcastChannel`, PWA `beforeinstallprompt` / `window-controls-overlay` | Desktop cross-app PiP (`FloatingPiPContent.tsx`), `/floating` popups, `FloatingMiniPad.tsx` |
 | **Client State & Sync** | Zustand `^5.0.14` (`persist` with `partialize`), 0ms in-memory + 800ms debounced cloud sync | Key `floating-notes-storage` persisted locally; background IP temp sync when unauthenticated |
 | **Authentication** | NextAuth.js `^4.24.14`, `@auth/mongodb-adapter` `^3.11.2`, `bcryptjs` `^3.0.3` | JWT sessions (`CredentialsProvider` + `GoogleProvider`) + HttpOnly Keyword cookie |
 | **Database** | MongoDB (`mongodb` `^6.10.0`, `mongoose` `^9.7.2`) + `temp-server.ts` memory fallback | Unified `Note` schema supporting `'user'`, `'keyword'`, and `'temp'` (TTL index) |
@@ -46,7 +46,7 @@ While a native WebView wrapper (such as Rust/Tauri WebView2 or C++ WebView2) cou
 |  - WorkspaceCoordinator                       - Document PiP (1-layer)  |
 |  - Sidebar (Drawer/Search/Import .md)         - /floating Popup Route   |
 |  - Editor (Rich / MD / Image / LaTeX)         - FloatingMiniPad (Touch) |
-|                                               - Canvas Video PiP (Mobile|
+|  - Installable PWA Pop-up View (Mobile)                                 |
 |           |                                             |               |
 |           +---> Zustand useNoteStore (0ms live sync) <--+               |
 |           |     localStorage ("floating-notes-storage")                 |
@@ -134,6 +134,7 @@ Floating-Notes/
     │   ├── FloatingMiniPad.tsx
     │   ├── FloatingPiPContent.tsx
     │   ├── FloatingToolbar.tsx
+    │   ├── FontHeadingControls.tsx
     │   ├── Sidebar.tsx
     │   ├── ThemeProvider.tsx
     │   ├── WorkspaceCoordinator.tsx
@@ -148,6 +149,7 @@ Floating-Notes/
     │   ├── editorExtensions.ts
     │   ├── exporter.ts
     │   ├── floating.ts
+    │   ├── imageExtension.tsx
     │   ├── imageHelper.ts
     │   ├── keyword.ts
     │   ├── keyword-server.ts

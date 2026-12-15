@@ -125,7 +125,7 @@ export function markdownToHtml(markdown: string): string {
       continue;
     }
 
-    const headingMatch = line.match(/^(#{1,3})\s+(.*)$/);
+    const headingMatch = line.match(/^(#{1,6})\s+(.*)$/);
     if (headingMatch) {
       const level = headingMatch[1].length;
       blocks.push(`<h${level}>${formatInlineMarkdown(headingMatch[2].trim())}</h${level}>`);
@@ -168,7 +168,7 @@ export function markdownToHtml(markdown: string): string {
       i < lines.length &&
       lines[i].trim() !== '' &&
       !/^@@BLOCK_\d+@@$/.test(lines[i].trim()) &&
-      !/^#{1,3}\s+/.test(lines[i]) &&
+      !/^#{1,6}\s+/.test(lines[i]) &&
       !lines[i].trim().startsWith('>') &&
       !/^\s*[-*+]\s+/.test(lines[i]) &&
       !/^\s*\d+\.\s+/.test(lines[i]) &&

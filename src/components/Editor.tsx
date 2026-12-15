@@ -23,14 +23,13 @@ import {
 import { subscribeSyncEvents } from '@/lib/floating';
 import { createAndSyncNote, reorderNoteAndSync, updateAndSyncNote } from '@/lib/workspaceActions';
 import FloatingDock from './FloatingDock';
+import FontHeadingControls from './FontHeadingControls';
 import {
   Bold,
   Italic,
   Underline as UnderlineIcon,
   List,
   ListOrdered,
-  Heading1,
-  Heading2,
   Quote,
   Code,
   FileText,
@@ -84,9 +83,6 @@ function EditorToolbar({
     { active: editor.isActive('italic'), fn: () => editor.chain().focus().toggleItalic().run(), icon: <Italic size={15} />, label: 'Italic (Ctrl+I)' },
     { active: editor.isActive('underline'), fn: () => editor.chain().focus().toggleUnderline().run(), icon: <UnderlineIcon size={15} />, label: 'Underline (Ctrl+U)' },
     { divider: true },
-    { active: editor.isActive('heading', { level: 1 }), fn: () => editor.chain().focus().toggleHeading({ level: 1 }).run(), icon: <Heading1 size={15} />, label: 'Heading 1' },
-    { active: editor.isActive('heading', { level: 2 }), fn: () => editor.chain().focus().toggleHeading({ level: 2 }).run(), icon: <Heading2 size={15} />, label: 'Heading 2' },
-    { divider: true },
     { active: editor.isActive('bulletList'), fn: () => editor.chain().focus().toggleBulletList().run(), icon: <List size={15} />, label: 'Bullet List' },
     { active: editor.isActive('orderedList'), fn: () => editor.chain().focus().toggleOrderedList().run(), icon: <ListOrdered size={15} />, label: 'Ordered List' },
     { divider: true },
@@ -107,27 +103,34 @@ function EditorToolbar({
     >
       <div className="flex items-center gap-0.5 overflow-x-auto no-scrollbar min-w-0">
         {!markdownMode ? (
-          items.map((item, idx) =>
-            'divider' in item ? (
-              <span
-                key={`div-${idx}`}
-                className="w-px h-4 mx-1.5 shrink-0"
-                style={{ background: 'var(--border)' }}
-              />
-            ) : (
-              <button
-                key={item.label}
-                type="button"
-                onClick={item.fn}
-                title={item.label}
-                aria-label={item.label}
-                className="p-2 sm:p-1.5 rounded-md transition-colors cursor-pointer shrink-0"
-                style={btnStyle(item.active)}
-              >
-                {item.icon}
-              </button>
-            )
-          )
+          <>
+            <FontHeadingControls editor={editor} />
+            <span
+              className="w-px h-4 mx-1.5 shrink-0"
+              style={{ background: 'var(--border)' }}
+            />
+            {items.map((item, idx) =>
+              'divider' in item ? (
+                <span
+                  key={`div-${idx}`}
+                  className="w-px h-4 mx-1.5 shrink-0"
+                  style={{ background: 'var(--border)' }}
+                />
+              ) : (
+                <button
+                  key={item.label}
+                  type="button"
+                  onClick={item.fn}
+                  title={item.label}
+                  aria-label={item.label}
+                  className="p-2 sm:p-1.5 rounded-md transition-colors cursor-pointer shrink-0"
+                  style={btnStyle(item.active)}
+                >
+                  {item.icon}
+                </button>
+              )
+            )}
+          </>
         ) : (
           <span className="text-[11px] font-mono px-1" style={{ color: 'var(--text-muted)' }}>
             Raw Markdown (.md) · Supports $inline$ & $$block$$ LaTeX
