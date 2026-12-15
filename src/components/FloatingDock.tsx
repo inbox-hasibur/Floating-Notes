@@ -8,8 +8,10 @@ import { htmlToPlainText } from '@/lib/exporter';
 import { getNoteAccentHex } from '@/lib/noteColors';
 import {
   closeGlobalCanvasPiP,
+  isGlobalCanvasPiPActive,
   isVideoPiPSupported,
   openGlobalCanvasPiP,
+  subscribeGlobalCanvasPiP,
   updateGlobalCanvasPiP,
 } from '@/lib/canvasPiP';
 import {
@@ -40,10 +42,15 @@ export default function FloatingDock() {
   const openPopupsRef = useRef<Map<string, Window>>(new Map());
   const [openPopupIds, setOpenPopupIds] = useState<string[]>([]);
   const [repinNoteId, setRepinNoteId] = useState<string | null>(null);
+  const [videoPipActive, setVideoPipActive] = useState(() => isGlobalCanvasPiPActive());
   const [pipSession, setPipSession] = useState<{
     win: Window;
     container: HTMLElement;
   } | null>(null);
+
+  useEffect(() => {
+    return subscribeGlobalCanvasPiP(setVideoPipActive);
+  }, []);
 
   const pipSupported = useSyncExternalStore(
     () => () => {},
@@ -227,18 +234,22 @@ export default function FloatingDock() {
     const title = activeNote?.title || 'Note';
 
     if (isMobileViewport()) {
-      if (mobileFloatingOpen) {
+      if (mobileFloatingOpen || videoPipActive) {
         void closeGlobalCanvasPiP();
         setMobileFloatingOpen(false);
         return;
       }
       if (isVideoPiPSupported()) {
-        await openGlobalCanvasPiP(
+        const launched = await openGlobalCanvasPiP(
           title,
           htmlToPlainText(activeNote?.content || ''),
           getNoteAccentHex(activeNote?.color),
           resolvedTheme !== 'light'
         );
+        if (launched) {
+          setMobileFloatingOpen(false);
+          return;
+        }
       }
       setMobileFloatingOpen(true);
       return;
@@ -283,6 +294,7 @@ export default function FloatingDock() {
     resolvedTheme,
     setFloatingWindowOpen,
     setMobileFloatingOpen,
+    videoPipActive,
   ]);
 
   useEffect(() => {
@@ -298,7 +310,11 @@ export default function FloatingDock() {
   if (!activeNoteId) return null;
 
   const isCurrentlyFloating =
-    Boolean(pipSession) || openPopupIds.length > 0 || floatingWindowOpen || mobileFloatingOpen;
+    Boolean(pipSession) ||
+    openPopupIds.length > 0 ||
+    floatingWindowOpen ||
+    mobileFloatingOpen ||
+    videoPipActive;
   const totalWindows = (pipSession ? 1 : 0) + openPopupIds.length;
 
   return (

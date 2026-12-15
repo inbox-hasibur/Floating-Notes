@@ -84,45 +84,44 @@ function drawNoteFrame(
   const bg = isDark ? '#09090b' : '#ffffff';
   const fg = isDark ? '#fafafa' : '#09090b';
   const muted = isDark ? '#a1a1aa' : '#71717a';
-  const accent = accentHex || (isDark ? '#fafafa' : '#09090b');
 
   ctx.fillStyle = bg;
   ctx.fillRect(0, 0, w, h);
 
-  // Subtle top accent bar
-  ctx.fillStyle = accent;
-  ctx.fillRect(0, 0, w, 5);
-
-  // Title
-  ctx.fillStyle = fg;
-  ctx.font = 'bold 28px -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif';
-  const safeTitle = (title || 'Untitled Note').slice(0, 42);
-  ctx.fillText(safeTitle, 28, 48, w - 56);
-
-  // Divider
-  ctx.fillStyle = isDark ? '#242429' : '#e4e4e7';
-  ctx.fillRect(28, 64, w - 56, 1.5);
-
-  // Wrapped body lines
-  ctx.fillStyle = plainText.trim() ? fg : muted;
-  ctx.font = '21px -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif';
-  const lines = wrapLines(ctx, plainText, w - 56);
-  let y = 100;
-  const lineHeight = 30;
-  for (const line of lines) {
-    if (y > h - 34) {
-      ctx.fillStyle = muted;
-      ctx.fillText('...', 28, h - 18);
-      break;
-    }
-    ctx.fillText(line, 28, y, w - 56);
-    y += lineHeight;
+  // Title row with optional color dot and comfortable padding below OS PiP overlay icons
+  let titleX = 32;
+  if (accentHex) {
+    ctx.fillStyle = accentHex;
+    ctx.beginPath();
+    ctx.arc(40, 48, 8, 0, Math.PI * 2);
+    ctx.fill();
+    titleX = 60;
   }
 
-  // Subtle bottom hint
-  ctx.fillStyle = muted;
-  ctx.font = '14px -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif';
-  ctx.fillText('FloatNote · Keep Chrome open in background to float', 28, h - 16);
+  ctx.fillStyle = fg;
+  ctx.font = 'bold 34px -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif';
+  const safeTitle = (title || 'Untitled Note').slice(0, 28);
+  ctx.fillText(safeTitle, titleX, 60, w - titleX - 110);
+
+  // Subtle monochrome divider
+  ctx.fillStyle = isDark ? '#242429' : '#e4e4e7';
+  ctx.fillRect(32, 84, w - 64, 2);
+
+  // Crisp readable body lines tuned for small mobile PiP window scale
+  ctx.fillStyle = plainText.trim() ? fg : muted;
+  ctx.font = '28px -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif';
+  const lines = wrapLines(ctx, plainText, w - 64);
+  let y = 128;
+  const lineHeight = 40;
+  for (const line of lines) {
+    if (y > h - 24) {
+      ctx.fillStyle = muted;
+      ctx.fillText('...', 32, h - 22);
+      break;
+    }
+    ctx.fillText(line, 32, y, w - 64);
+    y += lineHeight;
+  }
 }
 
 /**
