@@ -1,16 +1,22 @@
 'use client';
 
-import { useState, useRef, useEffect } from 'react';
+import { useState, useRef, useEffect, useSyncExternalStore } from 'react';
 import { useEditor, EditorContent, type Editor as TipTapEditor } from '@tiptap/react';
+import { useTheme } from 'next-themes';
 import { useNoteStore } from '@/store/useNoteStore';
 import {
   createNoteExtensions,
   handleRichDrop,
   handleRichPaste,
 } from '@/lib/editorExtensions';
-import { htmlToMarkdown } from '@/lib/exporter';
+import { htmlToMarkdown, htmlToPlainText } from '@/lib/exporter';
 import { fileToCompressedDataUrl } from '@/lib/imageHelper';
 import { getNoteAccentHex } from '@/lib/noteColors';
+import {
+  isVideoPiPSupported,
+  startCanvasPiPSession,
+  type CanvasPiPSession,
+} from '@/lib/canvasPiP';
 import { updateAndSyncNote } from '@/lib/workspaceActions';
 import FloatingToolbar from './FloatingToolbar';
 import {
@@ -21,6 +27,7 @@ import {
   Type,
   Copy,
   Check,
+  PictureInPicture2,
 } from 'lucide-react';
 
 function getInitialGeometry() {
@@ -40,13 +47,22 @@ function getInitialGeometry() {
 
 function FloatingMiniPadInner() {
   const { notes, activeNoteId, setMobileFloatingOpen } = useNoteStore();
+  const { resolvedTheme } = useTheme();
   const activeNote = notes.find((n) => n.id === activeNoteId);
 
   const [collapsed, setCollapsed] = useState(false);
   const [showToolbar, setShowToolbar] = useState(false);
   const [copied, setCopied] = useState(false);
+  const [videoPipActive, setVideoPipActive] = useState(false);
   const [pos, setPos] = useState(() => getInitialGeometry().pos);
   const [size, setSize] = useState(() => getInitialGeometry().size);
+
+  const videoPipSupported = useSyncExternalStore(
+    () => () => {},
+    () => isVideoPiPSupported(),
+    () => false
+  );
+
   const dragState = useRef({
     active: false,
     startX: 0,
@@ -66,6 +82,7 @@ function FloatingMiniPadInner() {
   const editorRef = useRef<TipTapEditor | null>(null);
   const padWrapperRef = useRef<HTMLDivElement>(null);
   const imageInputRef = useRef<HTMLInputElement>(null);
+  const canvasPipRef = useRef<CanvasPiPSession | null>(null);
 
   useEffect(() => {
     activeIdRef.current = activeNoteId;
@@ -99,7 +116,7 @@ function FloatingMiniPadInner() {
     editorRef.current = editor;
   }, [editor]);
 
-  // Sync live updates from main editor whenever focus is NOT inside this mini card
+  // Live bidirectional sync + live redraw of mobile Canvas-to-Video PiP when active
   useEffect(() => {
     if (!editor || !activeNote) return;
     const isFocusedInsidePad = Boolean(
@@ -111,7 +128,25 @@ function FloatingMiniPadInner() {
     if ((noteSwitched || !isFocusedInsidePad) && editor.getHTML() !== activeNote.content) {
       editor.commands.setContent(activeNote.content || '', { emitUpdate: false });
     }
-  }, [activeNote, editor]);
+
+    if (canvasPipRef.current) {
+      canvasPipRef.current.update(
+        activeNote.title,
+        htmlToPlainText(activeNote.content || ''),
+        getNoteAccentHex(activeNote.color),
+        resolvedTheme !== 'light'
+      );
+    }
+  }, [activeNote, editor, resolvedTheme]);
+
+  useEffect(() => {
+    return () => {
+      if (canvasPipRef.current) {
+        void canvasPipRef.current.close();
+        canvasPipRef.current = null;
+      }
+    };
+  }, []);
 
   useEffect(() => {
     const onPointerMove = (e: PointerEvent) => {
@@ -173,6 +208,29 @@ function FloatingMiniPadInner() {
     } catch {}
   };
 
+  const handleToggleMobilePip = async () => {
+    if (canvasPipRef.current) {
+      await canvasPipRef.current.close();
+      canvasPipRef.current = null;
+      setVideoPipActive(false);
+      return;
+    }
+    const session = await startCanvasPiPSession(
+      activeNote.title,
+      htmlToPlainText(activeNote.content || ''),
+      getNoteAccentHex(activeNote.color),
+      resolvedTheme !== 'light',
+      () => {
+        canvasPipRef.current = null;
+        setVideoPipActive(false);
+      }
+    );
+    if (session) {
+      canvasPipRef.current = session;
+      setVideoPipActive(true);
+    }
+  };
+
   return (
     <div
       ref={padWrapperRef}
@@ -195,7 +253,7 @@ function FloatingMiniPadInner() {
         className="hidden"
       />
 
-      {/* Bezelless FIFA-Card Drag Header */}
+      {/* Drag Header for in-viewport mobile/fallback floating */}
       <div
         onPointerDown={(e) => {
           if ((e.target as HTMLElement).closest('button, input')) return;
@@ -225,6 +283,21 @@ function FloatingMiniPadInner() {
         <div className="flex items-center gap-0.5 shrink-0">
           {!collapsed && (
             <>
+              {videoPipSupported && (
+                <button
+                  type="button"
+                  onClick={handleToggleMobilePip}
+                  className="p-1 rounded cursor-pointer"
+                  style={{
+                    background: videoPipActive ? 'var(--accent-soft)' : 'transparent',
+                    color: videoPipActive ? 'var(--accent)' : 'var(--text-muted)',
+                  }}
+                  title="Pin read-only note over other mobile apps (Video PiP)"
+                  aria-label="Pin over other apps"
+                >
+                  <PictureInPicture2 size={11.5} />
+                </button>
+              )}
               <button
                 type="button"
                 onClick={() => setShowToolbar((v) => !v)}

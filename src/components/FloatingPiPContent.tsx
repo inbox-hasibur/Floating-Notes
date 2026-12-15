@@ -14,12 +14,10 @@ import { getNoteAccentHex } from '@/lib/noteColors';
 import { updateAndSyncNote } from '@/lib/workspaceActions';
 import FloatingToolbar from './FloatingToolbar';
 import {
-  GripHorizontal,
   ChevronLeft,
   ChevronRight,
   Copy,
   Check,
-  X,
   Type,
 } from 'lucide-react';
 
@@ -51,7 +49,7 @@ export default function FloatingPiPContent({ onDock, pipWindow }: FloatingPiPCon
     content: activeNote?.content || '',
     editorProps: {
       attributes: {
-        class: 'ProseMirror focus:outline-none text-[13px] leading-relaxed min-h-[120px]',
+        class: 'ProseMirror focus:outline-none text-[13.5px] leading-relaxed min-h-[140px]',
       },
       handlePaste: (_view, event) => handleRichPaste(editorRef.current, event),
       handleDrop: (_view, event) => handleRichDrop(editorRef.current, event),
@@ -73,7 +71,7 @@ export default function FloatingPiPContent({ onDock, pipWindow }: FloatingPiPCon
     editorRef.current = editor;
   }, [editor]);
 
-  // Sync note switches and live incoming edits from main editor
+  // Live bidirectional sync with main workspace
   useEffect(() => {
     if (!editor || !activeNote) return;
     const isFocusedHere =
@@ -134,7 +132,7 @@ export default function FloatingPiPContent({ onDock, pipWindow }: FloatingPiPCon
 
   return (
     <div
-      className="h-full w-full flex flex-col overflow-hidden"
+      className="group h-full w-full flex flex-col overflow-hidden"
       style={{ background: 'var(--bg-card)', color: 'var(--text)' }}
     >
       <input
@@ -145,87 +143,7 @@ export default function FloatingPiPContent({ onDock, pipWindow }: FloatingPiPCon
         className="hidden"
       />
 
-      {/* Layer-Card Style Header */}
-      <div
-        className="flex items-center justify-between gap-1.5 px-2.5 h-[34px] border-b shrink-0"
-        style={{ background: 'var(--bg-sidebar)', borderColor: 'var(--border)' }}
-      >
-        <div className="flex items-center gap-1.5 min-w-0 flex-1">
-          <GripHorizontal size={13} style={{ color: 'var(--text-muted)' }} className="shrink-0" />
-          <span
-            className="w-2 h-2 rounded-full shrink-0"
-            style={{ background: accentHex }}
-          />
-
-          {notes.length > 1 && (
-            <div className="flex items-center shrink-0">
-              <button
-                type="button"
-                onClick={() => cycleNote(-1)}
-                className="p-0.5 rounded hover:opacity-80 cursor-pointer"
-                style={{ color: 'var(--text-muted)' }}
-                title="Previous note"
-              >
-                <ChevronLeft size={12} />
-              </button>
-              <button
-                type="button"
-                onClick={() => cycleNote(1)}
-                className="p-0.5 rounded hover:opacity-80 cursor-pointer"
-                style={{ color: 'var(--text-muted)' }}
-                title="Next note"
-              >
-                <ChevronRight size={12} />
-              </button>
-            </div>
-          )}
-
-          <input
-            type="text"
-            value={activeNote.title}
-            onChange={(e) => updateAndSyncNote(activeNote.id, { title: e.target.value })}
-            aria-label="Floating note title"
-            className="min-w-0 flex-1 bg-transparent text-[11.5px] font-semibold outline-none truncate"
-            style={{ color: 'var(--text)' }}
-          />
-        </div>
-
-        <div className="flex items-center gap-0.5 shrink-0">
-          <button
-            type="button"
-            onClick={() => setShowToolbar((v) => !v)}
-            className="p-1 rounded cursor-pointer transition-colors"
-            style={{
-              background: showToolbar ? 'var(--accent-soft)' : 'transparent',
-              color: showToolbar ? 'var(--accent)' : 'var(--text-muted)',
-            }}
-            title={showToolbar ? 'Hide formatting toolbar' : 'Show formatting toolbar'}
-          >
-            <Type size={11.5} />
-          </button>
-
-          <button
-            type="button"
-            onClick={handleCopyMd}
-            className="p-1 rounded cursor-pointer transition-colors"
-            style={{ color: copied ? 'var(--success)' : 'var(--text-muted)' }}
-            title="Copy as Markdown"
-          >
-            {copied ? <Check size={11.5} /> : <Copy size={11.5} />}
-          </button>
-
-          <button
-            type="button"
-            onClick={onDock}
-            className="p-1 rounded hover:opacity-80 cursor-pointer transition-colors"
-            style={{ color: 'var(--text-muted)' }}
-            title="Dock note"
-          >
-            <X size={12} />
-          </button>
-        </div>
-      </div>
-
+      {/* Optional collapsible formatting toolbar (hidden by default for single-bar clean look) */}
       {showToolbar && (
         <FloatingToolbar
           editor={editor}
@@ -236,8 +154,78 @@ export default function FloatingPiPContent({ onDock, pipWindow }: FloatingPiPCon
         />
       )}
 
-      {/* Card Body */}
-      <div className="flex-1 overflow-y-auto px-3 py-2.5">
+      {/* Seamless single-layer canvas: title & subtle hover controls live cleanly inside the note paper */}
+      <div className="flex-1 overflow-y-auto px-3.5 pt-2.5 pb-3">
+        <div className="flex items-center justify-between gap-2 mb-1.5">
+          <div className="flex items-center gap-2 min-w-0 flex-1">
+            <span
+              className="w-2 h-2 rounded-full shrink-0"
+              style={{ background: accentHex }}
+            />
+            <input
+              type="text"
+              value={activeNote.title}
+              onChange={(e) => updateAndSyncNote(activeNote.id, { title: e.target.value })}
+              aria-label="Floating note title"
+              placeholder="Untitled"
+              className="min-w-0 flex-1 bg-transparent text-[14px] font-bold tracking-tight outline-none truncate"
+              style={{ color: 'var(--text)' }}
+            />
+          </div>
+
+          <div
+            className={`flex items-center gap-0.5 shrink-0 transition-opacity duration-150 ${
+              showToolbar || copied ? 'opacity-100' : 'opacity-40 group-hover:opacity-100'
+            }`}
+          >
+            {notes.length > 1 && (
+              <>
+                <button
+                  type="button"
+                  onClick={() => cycleNote(-1)}
+                  className="p-1 rounded hover:opacity-80 cursor-pointer"
+                  style={{ color: 'var(--text-muted)' }}
+                  title="Previous note"
+                >
+                  <ChevronLeft size={12} />
+                </button>
+                <button
+                  type="button"
+                  onClick={() => cycleNote(1)}
+                  className="p-1 rounded hover:opacity-80 cursor-pointer"
+                  style={{ color: 'var(--text-muted)' }}
+                  title="Next note"
+                >
+                  <ChevronRight size={12} />
+                </button>
+              </>
+            )}
+
+            <button
+              type="button"
+              onClick={() => setShowToolbar((v) => !v)}
+              className="p-1 rounded cursor-pointer transition-colors"
+              style={{
+                background: showToolbar ? 'var(--accent-soft)' : 'transparent',
+                color: showToolbar ? 'var(--accent)' : 'var(--text-muted)',
+              }}
+              title={showToolbar ? 'Hide formatting toolbar' : 'Show formatting toolbar'}
+            >
+              <Type size={12} />
+            </button>
+
+            <button
+              type="button"
+              onClick={handleCopyMd}
+              className="p-1 rounded cursor-pointer transition-colors"
+              style={{ color: copied ? 'var(--success)' : 'var(--text-muted)' }}
+              title="Copy as Markdown"
+            >
+              {copied ? <Check size={12} /> : <Copy size={12} />}
+            </button>
+          </div>
+        </div>
+
         <EditorContent editor={editor} />
       </div>
     </div>

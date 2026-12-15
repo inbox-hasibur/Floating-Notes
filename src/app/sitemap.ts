@@ -3,7 +3,7 @@ import { MetadataRoute } from 'next'
 export default function sitemap(): MetadataRoute.Sitemap {
   return [
     {
-      url: 'https://floatingnotes.app',
+      url: 'https://floating-notes.vercel.app',
       lastModified: new Date(),
       changeFrequency: 'yearly',
       priority: 1,

@@ -20,13 +20,14 @@ Floating-Notes/
 ├── tsconfig.json                              # Strict TS config with @/* -> ./src/* and allowImportingTsExtensions: true
 │
 ├── docs/
-│   ├── about_project.md                       # Problem, solution, tech stack, architecture & DB overview
-│   ├── backlog.md                             # SRS requirements checklist, module backlog & Sprint 1-10 tracker
+│   ├── about_project.md                       # Problem, pure-web vs native rationale, tech stack, architecture & DB overview
+│   ├── backlog.md                             # SRS requirements checklist, module backlog & Sprint 1-11 tracker
 │   ├── ChangeLog.md                           # Chronological changelog across sprints
 │   └── codebase_map.md                        # This file (auto-regenerated after code/schema/route changes)
 │
 ├── public/
-│   ├── manifest.json                          # PWA manifest ("Floating Notes", short_name "FloatNote", start_url "/", display "standalone")
+│   ├── icon.svg                               # Vector PWA & favicon app badge
+│   ├── manifest.json                          # PWA manifest (display_override: ["window-controls-overlay", "standalone"])
 │   └── *.svg                                  # Static SVG assets
 │
 └── src/
@@ -41,19 +42,19 @@ Floating-Notes/
     │   │   └── temp/
     │   │       └── notes/route.ts             # Silent background IP-scoped temporary notes (6-min TTL in MongoDB or memory fallback)
     │   ├── floating/
-    │   │   └── page.tsx                       # Desktop popup fallback editor (/floating?noteId=...&title=...)
-    │   ├── favicon.ico                        # App & PWA favicon
+    │   │   └── page.tsx                       # Desktop popup fallback editor (single-layer canvas, /floating?noteId=...&title=...)
+    │   ├── favicon.ico                        # Fallback favicon
     │   ├── globals.css                        # Tailwind v4 import, Light/Dark CSS tokens, .no-scrollbar, .ProseMirror (img, a, KaTeX)
     │   ├── layout.tsx                         # Root server layout: Geist fonts, katex.min.css, metadata, manifest, ThemeProvider -> AuthProvider
     │   ├── page.tsx                           # Home ("/") shell: WorkspaceCoordinator + Sidebar + Editor + WorkspaceModal + FloatingMiniPad
-    │   └── sitemap.ts                         # Next.js MetadataRoute.Sitemap returning https://floatingnotes.app
+    │   └── sitemap.ts                         # Next.js MetadataRoute.Sitemap returning https://floating-notes.vercel.app
     │
     ├── components/
     │   ├── AuthProvider.tsx                   # Client NextAuth <SessionProvider refetchInterval={300}> wrapper
     │   ├── Editor.tsx                         # Main writing canvas: Rich / Raw MD toggle, Image/LaTeX/Export, live PiP sync, welcome screen
     │   ├── FloatingDock.tsx                   # Unified Float/Dock button (Layers icon): Document PiP -> Popup fallback -> Mobile Mini-Pad
-    │   ├── FloatingMiniPad.tsx                # Mobile / popup-blocked draggable, collapsible, corner-resizable floating card
-    │   ├── FloatingPiPContent.tsx             # Layer-Card styled Document PiP portal (34px header, Aa toolbar toggle, note cycling, 0ms sync)
+    │   ├── FloatingMiniPad.tsx                # Mobile / popup-blocked interactive card + Canvas-to-Video PiP ("Pin Over Apps") trigger
+    │   ├── FloatingPiPContent.tsx             # Single-layer Document PiP portal (no mid header bar; inline title, hover pills, 0ms sync)
     │   ├── FloatingToolbar.tsx                # Shared compact formatting toolbar across PiP, /floating popup, and FloatingMiniPad
     │   ├── Sidebar.tsx                        # Responsive drawer/rail: Access switcher, New Note, .md import, live search, pin/rename/delete
     │   ├── ThemeProvider.tsx                  # Client next-themes provider (attribute="class", defaultTheme="dark", enableSystem=false)
@@ -62,13 +63,14 @@ Floating-Notes/
     │
     ├── lib/
     │   ├── auth.ts                            # Server getAuthOptions(), isGoogleAuthEnabled(), resolveAuthSecret()
+    │   ├── canvasPiP.ts                       # Mobile Canvas-to-Video PiP stream engine for floating read-only notes over other phone apps
     │   ├── core.test.ts                       # Node built-in test suite (keyword, markdown/math/exporter, temp IP store, mapper, store)
     │   ├── db/
     │   │   ├── mongodb.ts                     # Cached Mongoose connection helper dbConnect() using process.env.MONGODB_URI
     │   │   └── mongodbClient.ts               # Cached MongoClient promise helper getClientPromise() for adapter & raw auth queries
     │   ├── editorExtensions.ts                # Shared createNoteExtensions(), handleRichPaste(), handleRichDrop() (images + Markdown + LaTeX)
     │   ├── exporter.ts                        # htmlToMarkdown(), htmlToPlainText(), wrapHtml(), exportAsMarkdown/PlainText/Html (image & LaTeX aware)
-    │   ├── floating.ts                        # Document PiP launcher (disallowReturnToOpener + <base> CSS/font cloning), popup fallback, BroadcastChannel
+    │   ├── floating.ts                        # Document PiP launcher (disallowReturnToOpener + <base> DOM stylesheet cloning), popup fallback, BroadcastChannel
     │   ├── imageHelper.ts                     # extractImageFiles() & client canvas image compressor fileToCompressedDataUrl()
     │   ├── keyword.ts                         # Isomorphic keyword normalization, validation, strength scoring & random generator
     │   ├── keyword-server.ts                  # Server SHA-256 keyword hashing & request cookie/header extractor
@@ -99,22 +101,22 @@ Floating-Notes/
 |---|---|
 | **Framework & UI** | Next.js `16.2.9` (App Router), React `19.2.4`, TypeScript `^5`, Tailwind CSS `^4` (`@tailwindcss/postcss`), `lucide-react` `^1.21.0`, `next-themes` `^0.4.6` |
 | **Editor, Images & Math** | TipTap `^3.27.1` (`@tiptap/react`, `StarterKit`, `Placeholder`, `Underline`, `@tiptap/extension-image`), custom `InlineMath`/`BlockMath` (`src/lib/mathExtension.tsx`), `katex` `^0.16.21` |
-| **State & Sync** | Zustand `^5.0.14` (`persist` with `partialize` -> `'floating-notes-storage'`), `BroadcastChannel` (`'floatnote-sync'`), 0ms store + `800ms` debounced server sync |
+| **Floating & Mobile PiP** | `Document Picture-in-Picture API`, `BroadcastChannel`, `HTMLCanvasElement.captureStream()` -> `<video>.requestPictureInPicture()` (`src/lib/canvasPiP.ts`), PWA `window-controls-overlay` |
+| **State & Sync** | Zustand `^5.0.14` (`persist` with `partialize` -> `'floating-notes-storage'`), 0ms store + `800ms` debounced server sync |
 | **Auth & DB** | `next-auth` `^4.24.14`, `@auth/mongodb-adapter` `^3.11.2`, `bcryptjs` `^3.0.3`, `mongodb` `^6.10.0`, `mongoose` `^9.7.2` + `temp-server.ts` memory fallback |
 | **Env Vars** | `MONGODB_URI`, `NEXTAUTH_SECRET`, `NEXTAUTH_URL`, optional `GOOGLE_ID` & `GOOGLE_SECRET` (see `.env.example`) |
 | **Verification** | `npm.cmd test` (`node --test src/lib/core.test.ts`), `npx.cmd tsc --noEmit`, `npm.cmd run lint`, `npm.cmd run build` |
 
 ---
 
-## 3. Visual Architecture & Dependency Graphs
-
-### 3.1 Full-Stack Architecture & Live Sync Flow
+## 3. Visual Architecture & Live Sync Flow
 
 ```mermaid
 flowchart TD
     BrowserMain["Main Workspace (src/app/page.tsx)"]
-    PiPWindow["Slim Document PiP Window\n(createPortal -> FloatingPiPContent)"]
-    BezellessCard["Bezelless Floating Card\n(FloatingMiniPad.tsx)"]
+    PiPWindow["Single-Layer Document PiP\n(createPortal -> FloatingPiPContent)"]
+    MobileMiniPad["Mobile/Fallback MiniPad\n(FloatingMiniPad.tsx)"]
+    MobileVideoPiP["Mobile Cross-App Video PiP\n(canvasPiP.ts -> video.requestPictureInPicture)"]
     PopupWindow["Desktop Popup Fallback\n(/floating -> src/app/floating/page.tsx)"]
     LocalStore["localStorage\nkey: 'floating-notes-storage'"]
     BChannel["BroadcastChannel\n'floatnote-sync'"]
@@ -157,7 +159,8 @@ flowchart TD
 
     BrowserMain <--> Store
     PiPWindow <--> Store
-    BezellessCard <--> Store
+    MobileMiniPad <--> Store
+    MobileMiniPad --> MobileVideoPiP
     PopupWindow <--> LocalStore
     PopupWindow <--> BChannel
     BrowserMain <--> BChannel
@@ -165,7 +168,7 @@ flowchart TD
 
     BrowserMain --> EditorExt
     PiPWindow --> EditorExt
-    BezellessCard --> EditorExt
+    MobileMiniPad --> EditorExt
     BrowserMain --> Exporter
     BrowserMain --> FloatLib
     FloatLib --> PiPWindow
@@ -218,12 +221,13 @@ flowchart TD
 | `src/components/Editor.tsx` | `useNoteStore`, `noteColors`, `exporter`, `imageHelper`, `markdownHelper`, `editorExtensions`, `floating`, `workspaceActions`, `FloatingDock` | `@tiptap/react`, `navigator.clipboard`, `document.hasFocus()` | `src/app/page.tsx` |
 | `src/components/FloatingDock.tsx` | `useNoteStore`, `floating`, `FloatingPiPContent` | `react-dom` (`createPortal`), `useSyncExternalStore` | `src/components/Editor.tsx` |
 | `src/components/FloatingPiPContent.tsx` | `useNoteStore`, `editorExtensions`, `exporter`, `imageHelper`, `noteColors`, `workspaceActions`, `FloatingToolbar` | `@tiptap/react`, `pipWindow.document.hasFocus()` | `FloatingDock.tsx` |
-| `src/components/FloatingMiniPad.tsx` | `useNoteStore`, `editorExtensions`, `exporter`, `imageHelper`, `noteColors`, `workspaceActions`, `FloatingToolbar` | `@tiptap/react`, `PointerEvent` drag/resize | `src/app/page.tsx` |
+| `src/components/FloatingMiniPad.tsx` | `useNoteStore`, `editorExtensions`, `exporter`, `imageHelper`, `noteColors`, `canvasPiP`, `workspaceActions`, `FloatingToolbar` | `@tiptap/react`, `PointerEvent` drag/resize, `next-themes` | `src/app/page.tsx` |
 | `src/components/FloatingToolbar.tsx` | None | `@tiptap/react`, `lucide-react` | `FloatingPiPContent`, `floating/page`, `FloatingMiniPad` |
 | `src/app/floating/page.tsx` | `floating`, `editorExtensions`, `exporter`, `imageHelper`, `migrate`, `noteColors`, `FloatingToolbar` | `@tiptap/react`, `localStorage`, `BroadcastChannel`, `document.hasFocus()` | `/floating` popup window |
+| `src/lib/canvasPiP.ts` | None | `HTMLCanvasElement.captureStream`, `HTMLVideoElement.requestPictureInPicture` | `FloatingMiniPad.tsx` |
 | `src/lib/editorExtensions.ts` | `mathExtension`, `imageHelper`, `markdownHelper` | `@tiptap/starter-kit`, `placeholder`, `underline`, `image` | `Editor`, `FloatingPiPContent`, `FloatingMiniPad`, `floating/page` |
 | `src/lib/mathExtension.tsx` | None | `@tiptap/core`, `@tiptap/react`, `katex` | `editorExtensions.ts` |
-| `src/lib/imageHelper.ts` | None | `FileReader`, `HTMLCanvasElement`, `Image` | `editorExtensions.ts`, `Editor`, `FloatingPiPContent`, `FloatingMiniPad`, `floating/page` |
+| `src/lib/imageHelper.ts` | None | `FileReader`, `HTMLCanvasElement`, `Image` | `editorExtensions.ts`, `Editor`, `FloatingPiPContent`, `floating/page` |
 | `src/lib/markdownHelper.ts` | None | Pure regex/parser helpers | `editorExtensions.ts`, `Editor`, `Sidebar`, `core.test.ts` |
 | `src/lib/exporter.ts` | None | `Blob`, `URL.createObjectURL`, `document.createElement` | `Editor`, `Sidebar`, `FloatingPiPContent`, `FloatingMiniPad`, `floating/page`, `core.test.ts` |
 
@@ -254,29 +258,26 @@ flowchart TD
 - **`WorkspaceMode`:** `'local' | 'keyword' | 'account'` (`local` is the seamless default guest mode).
 - **`workspaceActions.ts`:**
   - `getSyncTarget()`: returns `'account'` when signed in, `'keyword'` when keyword active, or `'temp'` (`/api/temp/notes`) silently when in guest `'local'` mode.
-  - `updateAndSyncNote(id, updates, immediate = false)`: calls `store.updateNote(id, updates)` at **0ms** so floating windows and main editor reflect changes immediately, while debouncing remote `PUT`/`POST` (`800ms`). If a guest temp server record expired after 6 minutes, recreates it silently on the next edit so local edits are never lost.
-  - `hydrateGuestTempWorkspace()`: runs on initial load when in `'local'` guest mode (`WorkspaceCoordinator.tsx`), merging non-expired `/api/temp/notes` entries by `id` (keeping newer `updatedAt`) with `localStorage` so notes survive reloads and cross-tab switches.
-  - `connectKeywordWorkspace` & `connectAccountWorkspace`: switch into Keyword or Email/Google modes, optionally bulk-pushing existing guest notes.
+  - `updateAndSyncNote(id, updates, immediate = false)`: updates Zustand at **0ms** so floating windows and main editor reflect changes immediately, while debouncing remote `PUT`/`POST` (`800ms`). Recreates expired IP guest records silently on next edit.
+  - `hydrateGuestTempWorkspace()`: runs on load in `'local'` mode, merging non-expired `/api/temp/notes` entries by `id` (keeping newer `updatedAt`) with `localStorage`.
 
 ### 5.2 IP-Scoped Server Temp Store (`temp-server.ts`, `/api/temp/notes`)
 - **`TEMP_NOTE_TTL_MS`:** `360000` (6 minutes).
 - **`extractClientIp(request)` & `hashClientIp(ip)`:** Reads `x-forwarded-for` / `x-real-ip` / `cf-connecting-ip`, normalizes localhost IPv6, hashes with SHA-256.
-- **Storage Routing:** Uses MongoDB `Note` (`ownerType: 'temp'`, `ipHash`, `expiresAt` TTL index) when `MONGODB_URI` is set, or `globalThis.__floatnoteTempStore` in-memory map when unset locally.
+- **Storage Routing:** MongoDB `Note` (`ownerType: 'temp'`, `ipHash`, `expiresAt` TTL index) when `MONGODB_URI` is set, or `globalThis.__floatnoteTempStore` in-memory map when unset locally.
 
 ### 5.3 Advanced Editor: Images, Markdown & LaTeX (`imageHelper.ts`, `markdownHelper.ts`, `mathExtension.tsx`, `editorExtensions.ts`)
 - **`imageHelper.ts`:** `extractImageFiles()` + `fileToCompressedDataUrl()` (canvas WebP/JPEG compression above 140 KB, max width 1200px).
 - **`markdownHelper.ts`:** `looksLikeMarkdown()` + `markdownToHtml()` (headings, lists, code blocks, images, links, `$inline$` & `$$block$$` math).
 - **`mathExtension.tsx`:** `InlineMath` (`$...$` InputRule) and `BlockMath` (`$$...$$` InputRule) rendered with `katex.renderToString` and click-to-edit NodeViews.
-- **`editorExtensions.ts`:** `createNoteExtensions()`, `handleRichPaste()` (clipboard screenshots + Markdown text), `handleRichDrop()` (dropped images + `.md`/`.txt` files).
+- **`editorExtensions.ts`:** `createNoteExtensions()`, `handleRichPaste()`, `handleRichDrop()`.
 - **`exporter.ts`:** `htmlToMarkdown()`, `htmlToPlainText()`, `wrapHtml()`, preserving images and LaTeX syntax cleanly.
 
-### 5.4 Live-Synced Floating Surfaces (`floating.ts`, `FloatingDock.tsx`, `FloatingPiPContent.tsx`, `FloatingMiniPad.tsx`, `floating/page.tsx`)
-- **`FloatingDock.tsx`:** Provides a single clean **`Float`** (`Layers` icon) / **`Dock`** button. On desktop Chromium it opens Document PiP (`350x270`, `disallowReturnToOpener: true`), cloning exact `<link>`/`<style>` nodes and `body.className` via `copyStylesToWindow()`. Falls back to `/floating` popup on non-PiP desktop browsers, or `FloatingMiniPad` on mobile/popup-blocked viewports.
-- **Zero-Loop Real-Time Sync:**
-  - `Editor.tsx` scopes focus checks via `document.hasFocus() && mainEditorWrapRef.current?.contains(document.activeElement)` and updates TipTap via `editor.commands.setContent(..., { emitUpdate: false })`.
-  - `FloatingPiPContent.tsx` checks `pipWindow.document.hasFocus() && pipWindow.document.activeElement?.closest('.ProseMirror')` with `{ emitUpdate: false }`.
-  - `FloatingMiniPad.tsx` checks `padWrapperRef.current?.contains(document.activeElement)` with `{ emitUpdate: false }`.
-  - `FloatingPiPContent.tsx`, `FloatingMiniPad.tsx`, and `/floating/page.tsx` share the Layer Card styling (`34px` `bg-sidebar` header with grip icon, color dot, `Aa` collapsed toolbar toggle, Copy `.md`, `X`, and `bg-card` body).
+### 5.4 Single-Layer Floating Surfaces & Mobile Canvas PiP (`floating.ts`, `canvasPiP.ts`, `FloatingDock.tsx`, `FloatingPiPContent.tsx`, `FloatingMiniPad.tsx`, `floating/page.tsx`)
+- **`FloatingDock.tsx`:** Single **`Float`** (`Layers` icon) / **`Dock`** button. Desktop Chromium opens Document PiP (`350x270`, `disallowReturnToOpener: true`, cloning `<link>`/`<style>` nodes and `body.className` via `copyStylesToWindow()`); non-PiP desktop browsers open `/floating`; mobile viewports toggle `FloatingMiniPad`.
+- **No Redundant Mid Header Layer:** `FloatingPiPContent.tsx` and `/floating/page.tsx` omit any secondary `34px` header strip (`⋮⋮`, border line, duplicate `X`). The editable title (`● Title`) and hover-only action pills (`< >`, `T`, `Copy`) sit inside the top of the note canvas directly below the browser's single top origin strip, with `FloatingToolbar` collapsed by default until `T` is toggled.
+- **`FloatingMiniPad.tsx` + `src/lib/canvasPiP.ts`:** Interactive draggable/resizable overlay for mobile/fallback viewports, featuring a `PictureInPicture2` button that calls `startCanvasPiPSession()` to draw the live note onto an offscreen `640x360` `<canvas>` streamed into OS `<video>` Picture-in-Picture (floating read-only over other mobile apps).
+- **Zero-Loop Real-Time Sync:** `Editor.tsx` scopes focus checks via `document.hasFocus() && mainEditorWrapRef.current?.contains(document.activeElement)`; `FloatingPiPContent.tsx` checks `pipWindow.document.hasFocus()`; `FloatingMiniPad.tsx` checks `padWrapperRef.current?.contains(document.activeElement)` — all using `{ emitUpdate: false }`.
 
 ### 5.5 Auth & Keyword APIs (`auth.ts`, `/api/keyword/*`, `/api/notes`, `/api/register`)
 - **`src/lib/auth.ts`:** `resolveAuthSecret()` returns `NEXTAUTH_SECRET` / `AUTH_SECRET` or an ephemeral CSPRNG secret when unset locally so `/api/auth/*` and `/api/notes` return clean `200`/`401` instead of `500`.
@@ -285,31 +286,26 @@ flowchart TD
 
 ## 6. End-to-End Execution Flows
 
-### 6.1 Seamless Guest Note Across Reloads & Tabs
+### 6.1 Desktop & Mobile Floating Matrix
 ```text
-User lands without logging in -> clicks "New Note" -> types immediately
-  ├─> 0ms: Zustand updates in-memory + persists to localStorage['floating-notes-storage']
-  └─> 800ms debounce: POST/PUT /api/temp/notes stores IP-hashed 6-min backup
-        └─> Page reload or new tab -> WorkspaceCoordinator calls hydrateGuestTempWorkspace()
-              └─> Merges active IP server notes + localStorage by id/updatedAt
-```
-
-### 6.2 Real-Time Floating <-> Main Editor Sync
-```text
-User types in Document PiP (FloatingPiPContent) or Bezelless Card (FloatingMiniPad)
-  └─> onUpdate -> updateAndSyncNote() updates Zustand at 0ms
-        └─> Main Editor sees !isActivelyFocusedHere -> editor.commands.setContent(html, { emitUpdate: false })
-              └─> Main note & Sidebar snippet update immediately character-for-character
+Click "Float" in Editor (FloatingDock.tsx)
+  ├─> Desktop Chromium (documentPictureInPicture):
+  │     Opens OS Always-on-Top PiP -> Single-layer FloatingPiPContent (0ms Zustand sync)
+  ├─> Desktop Non-PiP (Firefox / older browsers):
+  │     Opens /floating popup -> BroadcastChannel + localStorage sync
+  └─> Mobile / Popup Blocked:
+        Opens FloatingMiniPad (touch drag/resize + editable TipTap)
+          └─> Tap PiP icon -> canvasPiP.ts streams live canvas -> OS Video PiP over other mobile apps
 ```
 
 ---
 
 ## 7. Known Edge Cases & Quick Extension Guide
 
-### 7.1 Edge Cases to Keep in Mind
-- **Browser Native Origin Bar in Document PiP:** Chromium browsers always display a thin OS origin strip (e.g. `localhost:3000`) at the top of external `documentPictureInPicture` windows for anti-phishing security; `disallowReturnToOpener: true` hides the redundant return-to-tab control while keeping cross-app always-on-top floating working everywhere outside the browser.
-- **Image payload size:** `fileToCompressedDataUrl()` compresses images > 140 KB via `<canvas>` to WebP/JPEG (`maxWidth: 1200`), keeping `localStorage` and MongoDB document sizes compact.
-- **Google OAuth requires env vars:** `WorkspaceModal` checks `getProviders()` and informs the user if `GOOGLE_ID`/`GOOGLE_SECRET` are unset.
+### 7.1 Browser Platform Limits (Documented Architectural Facts)
+- **Chromium Origin Strip on Document PiP:** Chrome and Edge enforce an OS-level origin strip (`https://floating-notes.vercel.app`) on external `documentPictureInPicture` windows for anti-phishing protection; web code cannot shrink or remove that browser chrome, so keeping only 1 canvas layer below it prevents double/triple stacked bars.
+- **Mobile Video PiP Read-Only Constraint:** Mobile OS `<video>` PiP (`canvasPiP.ts`) floats notes outside the browser over any app, but OS video PiP windows do not accept keyboard text input—tapping back returns to the editable `FloatingMiniPad` or main canvas.
+- **PWA Desktop App Mode:** Installing via Chrome/Edge ("Install page as app") launches the main app using `window-controls-overlay` / `standalone` without the main browser address bar.
 
 ### 7.2 Where to Implement Future Changes
 
@@ -317,6 +313,5 @@ User types in Document PiP (FloatingPiPContent) or Bezelless Card (FloatingMiniP
 |---|---|
 | Adjust IP temporary backup TTL | Update `TEMP_NOTE_TTL_MS` in `src/lib/temp-server.ts`. |
 | Add TipTap extension or toolbar button | `src/lib/editorExtensions.ts`, `src/components/Editor.tsx`, `src/components/FloatingToolbar.tsx`. |
-| Adjust image compression settings | `src/lib/imageHelper.ts`. |
-| Customize Markdown or LaTeX syntax | `src/lib/markdownHelper.ts`, `src/lib/exporter.ts`, `src/lib/mathExtension.tsx`. |
-| Customize PiP or Bezelless Card layout | `src/lib/floating.ts`, `src/components/FloatingDock.tsx`, `src/components/FloatingPiPContent.tsx`, `src/components/FloatingMiniPad.tsx`, `src/app/floating/page.tsx`. |
+| Customize mobile Video PiP rendering | `drawNoteFrame()` / canvas dimensions in `src/lib/canvasPiP.ts`. |
+| Customize PiP or MiniPad layout | `src/lib/floating.ts`, `src/components/FloatingDock.tsx`, `src/components/FloatingPiPContent.tsx`, `src/components/FloatingMiniPad.tsx`, `src/app/floating/page.tsx`. |

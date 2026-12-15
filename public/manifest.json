@@ -1,12 +1,19 @@
 {
   "name": "Floating Notes",
   "short_name": "FloatNote",
-  "description": "Personal productivity companion with un-docking, resizing, and always-on-top features.",
+  "description": "Always-on-top notes with Keyword spaces, Markdown, LaTeX, and image paste.",
   "start_url": "/",
   "display": "standalone",
-  "background_color": "#15181c",
-  "theme_color": "#15181c",
+  "display_override": ["window-controls-overlay", "standalone"],
+  "background_color": "#0d1015",
+  "theme_color": "#2563eb",
   "icons": [
+    {
+      "src": "/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    },
     {
       "src": "/favicon.ico",
       "sizes": "48x48",

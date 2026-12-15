@@ -4,13 +4,14 @@
 
 ## Section 1: Core Requirements Summary (SRS Checklist)
 
-1. **Unified Always-On-Top Floating Widget (`FloatingDock.tsx`):**
-   - Single clean `Float` (`Layers` icon) / `Dock` control in the editor header.
-   - Desktop Chromium users float any note in a true OS-level Always-on-Top window (`Document Picture-in-Picture` with `disallowReturnToOpener: true`, full stylesheet/font cloning, and the clean Layer Card styling: `34px` `bg-sidebar` header, `bg-card` canvas, collapsed `Aa` toolbar by default, note cycling, Copy `.md`).
-   - Non-PiP desktop browsers fall back to `/floating` popup window, and mobile/popup-blocked viewports use `FloatingMiniPad.tsx`.
-   - Edits in any floating surface and the main editor synchronize live in real time (`0ms` Zustand update + `document.hasFocus()` / scoped ref focus guards + `emitUpdate: false`).
+1. **Pure-Web Always-On-Top Floating Widget (Desktop & Mobile):**
+   - Desktop Chromium users float any note in an OS-level Always-on-Top window (`Document Picture-in-Picture` with `disallowReturnToOpener: true`, zero redundant mid-header layer—title and subtle hover pills sit directly inside the note canvas, `T` expands the formatting toolbar only when needed).
+   - Non-PiP desktop browsers fall back to `/floating` popup window with the same single-layer clean canvas.
+   - Mobile users get an interactive in-viewport `FloatingMiniPad.tsx` plus an optional **Canvas-to-Video PiP** (`src/lib/canvasPiP.ts`) action (`PictureInPicture2`) that streams the live note over other phone apps via native `<video>` PiP.
+   - PWA manifest (`public/manifest.json`) supports `"display_override": ["window-controls-overlay", "standalone"]` for desktop/Android app-mode installation without an address bar.
+   - Live bidirectional sync (`0ms` Zustand update + `document.hasFocus()` / scoped ref focus guards + `{ emitUpdate: false }`).
 2. **Seamless Guest Temporary Notes + 3 Access Options (`WorkspaceModal.tsx`):**
-   - Unauthenticated users clicking **New Note** shall write immediately without timers or extra setup; notes persist across reloads and tabs via `localStorage` + silent IP-scoped background sync (`/api/temp/notes`, 6-min TTL retention).
+   - Unauthenticated users click **New Note** and write immediately; notes persist across reloads and tabs via `localStorage` + silent IP-scoped background sync (`/api/temp/notes`, 6-min TTL retention).
    - **3 Access Options:** **Keyword (No Password)** for everyday cross-device notes (with privacy warning), **Email + Password**, and **Google OAuth** for private notes, with optional merge of temporary notes.
 3. **Advanced Rich Editor (Images, Markdown `.md`, LaTeX Math):**
    - Paste screenshots (`Ctrl+V`), drop images, or upload via `ImagePlus` with automatic canvas compression (`imageHelper.ts`).
@@ -29,9 +30,12 @@
 - [x] Unified `workspaceActions.ts` for 0ms instant UI updates + 800ms debounced remote persistence
 - [ ] Optional per-note password lock inside private accounts
 
-**Slim Floating Engine & Live Sync**
-- [x] Instant live bidirectional sync between `Editor.tsx`, `FloatingPiPContent.tsx`, `FloatingMiniPad.tsx`, and `/floating/page.tsx` using `document.hasFocus()` + `mainEditorWrapRef` + `{ emitUpdate: false }`
-- [x] Unified single `Float` (`Layers` icon) button opening Document PiP (`disallowReturnToOpener: true`) with Layer Card styling (`34px` `bg-sidebar` header, `bg-card` body, collapsed `Aa` toolbar) and full `<link>`/`<style>` DOM cloning into PiP windows
+**Single-Layer Floating Engine, Mobile Video PiP & PWA**
+- [x] Eliminated redundant mid header bar in `FloatingPiPContent.tsx` and `/floating/page.tsx` (inline canvas title + hover-only `< >` / `T` / `Copy` pills)
+- [x] Instant live bidirectional sync between `Editor.tsx`, `FloatingPiPContent.tsx`, `FloatingMiniPad.tsx`, and `/floating/page.tsx`
+- [x] Mobile Canvas-to-Video PiP (`src/lib/canvasPiP.ts`) wired into `FloatingMiniPad.tsx` for read-only floating over other mobile apps
+- [x] PWA `public/icon.svg` and `public/manifest.json` (`window-controls-overlay`, `standalone`)
+- [x] Document PiP `<base>` origin injection & full `<link>`/`<style>` cloning (`copyStylesToWindow()`)
 
 **Advanced Editor (Image Paste, Markdown `.md`, LaTeX)**
 - [x] Image paste (`Ctrl+V`), drag/drop, file upload, and client canvas compression (`imageHelper.ts` + `@tiptap/extension-image`)
@@ -63,6 +67,8 @@
 - [x] Added `.env.example`, `core.test.ts`, and `resolveAuthSecret()` fallback in `src/lib/auth.ts`.
 
 ### Sprint 10 - Slim Floating Sync, Seamless IP Guest Notes, Image Paste, Markdown & LaTeX `[x]`
-- [x] Built `/api/temp/notes` and `src/lib/temp-server.ts` integrated silently into default guest mode so reloads and new tabs retain temporary notes without countdown UI.
-- [x] Built `imageHelper.ts`, `markdownHelper.ts`, and `mathExtension.tsx` (KaTeX `$...$` / `$$...$$`).
-- [x] Fixed live bidirectional floating sync (`document.hasFocus()`, `mainEditorWrapRef`, `{ emitUpdate: false }`), streamlined PiP (`disallowReturnToOpener: true`, 30px strip, collapsed `Aa` toolbar), and added desktop `Card` toggle for bezelless in-app floating.
+- [x] Built `/api/temp/notes` and `src/lib/temp-server.ts` integrated silently into default guest mode, plus `imageHelper.ts`, `markdownHelper.ts`, `mathExtension.tsx`, and live 0ms sync.
+
+### Sprint 11 - Single-Layer Floating Canvas, Mobile Canvas PiP & PWA Polish `[x]`
+- [x] Removed redundant mid header bar from `FloatingPiPContent.tsx` and `/floating/page.tsx` so only the browser's thin origin bar + clean inline canvas appear (with hover-only controls and collapsible `T` toolbar).
+- [x] Added `src/lib/canvasPiP.ts` for mobile cross-app `<video>` Picture-in-Picture (`FloatingMiniPad.tsx`), `public/icon.svg`, `window-controls-overlay` in `public/manifest.json`, and aligned `sitemap.ts` / `layout.tsx` metadata URLs.

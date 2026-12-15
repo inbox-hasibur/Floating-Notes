@@ -4,18 +4,17 @@ All notable project changes for **Floating Notes (`FloatNote`)** are documented 
 
 ## Unreleased
 
+### Added
+- **Mobile Cross-App Canvas-to-Video PiP (`src/lib/canvasPiP.ts`):** Streams the active note via an offscreen `<canvas>` (`captureStream`) and `<video>.requestPictureInPicture()` from `FloatingMiniPad.tsx` so mobile users (Android/iOS) can pin a live-updating read-only note over other apps without installing a binary.
+- **PWA App Icon & Window Controls Overlay:** Added `public/icon.svg`, updated `public/manifest.json` with `"display_override": ["window-controls-overlay", "standalone"]`, and aligned `src/app/layout.tsx` + `src/app/sitemap.ts` metadata to `https://floating-notes.vercel.app`.
+
 ### Changed
-- **Unified Single `Float` Button & Layer Card Styling in PiP:** Removed the extra second `Card` button in `FloatingDock.tsx` so there is one clean `Float` (`Layers` icon) / `Dock` button. Applied the exact `FloatingMiniPad` Layer Card design (`34px` `bg-sidebar` header with grip icon, color dot, editable title, `Aa` collapsed toolbar toggle, Copy `.md`, `X`, and `bg-card` body) to `FloatingPiPContent.tsx` and `src/app/floating/page.tsx`, and upgraded `copyStylesToWindow()` in `src/lib/floating.ts` to clone exact `<link>`/`<style>` nodes and `body.className` into Document PiP windows.
+- **Eliminated Mid Header Layer in Floating Views:** Removed the redundant `34px` secondary bar (`⋮⋮`, horizontal border, duplicate `X`) from `FloatingPiPContent.tsx` and `src/app/floating/page.tsx`. Title and hover-only controls (`< >`, `T` toolbar toggle, `Copy`) now sit directly inside the seamless note canvas, avoiding stacked 3-bar chrome underneath the browser's single origin strip.
 
-## 2026-12-15 - Seamless Guest Sync, Live Floating Sync & Clean UI (`ab08986`)
+## 2026-12-15 - Unified Float Button, Seamless Guest Sync & Live Floating Sync (`9cd54e1`, `706972e`, `ab08986`)
 
 ### Changed
-- **Seamless Guest Temporary Notes (Zero Time-Bomb UI):** Removed separate `Temp 6m` workspace tab, red countdown badges (`TempCountdown.tsx`), and `#temp` tags. Unauthenticated users simply click **New Note**, and `workspaceActions.ts` + `WorkspaceCoordinator.tsx` silently persist & merge notes via `localStorage` + background IP-scoped `/api/temp/notes` across reloads and tabs, keeping `WorkspaceModal.tsx` focused on the 3 clean access options (**Keyword**, **Email**, **Google**).
-- **Live Bidirectional Floating Sync:** Updated `Editor.tsx`, `FloatingPiPContent.tsx`, `FloatingMiniPad.tsx`, `src/app/floating/page.tsx`, and `workspaceActions.ts` so Zustand updates immediately (`0ms`) and focus guards check `document.hasFocus()` + `mainEditorWrapRef` / `padWrapperRef` with TipTap `{ emitUpdate: false }`, keeping main and floating notes synced live on every keystroke.
-- **Slimmer FIFA-Style Floating UI + Bezelless Card Option:** Updated `openDocumentPiPWindow()` (`disallowReturnToOpener: true`, `340x240`), stripped bulky stacked headers and footers from `FloatingPiPContent.tsx` and `/floating/page.tsx` down to a single 30px strip with collapsed-by-default `Aa` toolbar, and added a desktop `Card` toggle in `FloatingDock.tsx` for 100% bezelless in-app floating via `FloatingMiniPad.tsx`.
-
-### Removed
-- `src/components/TempCountdown.tsx` (countdown UI removed in favor of silent background retention).
+- Unified the single `Float` (`Layers` icon) button in `FloatingDock.tsx`, updated `copyStylesToWindow()` in `src/lib/floating.ts` to clone exact `<link>`/`<style>` nodes and `body.className` into PiP, removed temporary countdown clutter (`TempCountdown.tsx`) in favor of silent IP-backed guest retention, and implemented instant `0ms` Zustand + `document.hasFocus()` bidirectional floating sync.
 
 ## 2026-12-15 - Temporary IP Backend, Image Paste, Markdown & LaTeX (`c37893f`)
 
@@ -28,9 +27,6 @@ All notable project changes for **Floating Notes (`FloatNote`)** are documented 
 ### Added
 - Zero-password Keyword workspaces (`/api/keyword/session`, `/api/keyword/notes`, `keyword.ts`, `keyword-server.ts`), Document PiP (`FloatingPiPContent.tsx`), Mobile Mini-Pad (`FloatingMiniPad.tsx`), `WorkspaceModal.tsx`, `WorkspaceCoordinator.tsx`, `workspaceActions.ts`, `core.test.ts`, and `.env.example`.
 - `docs/about_project.md`, `docs/backlog.md`, `docs/ChangeLog.md`, `docs/codebase_map.md`, and `AGENTS.md`.
-
-### Changed
-- Full responsive redesign (`globals.css`, `Sidebar.tsx`, `Editor.tsx`, `FloatingDock.tsx`, `page.tsx`), unified `src/lib/auth.ts` with `resolveAuthSecret()`, fixed `/floating` refresh 404, and fixed `exporter.ts` entity decoding.
 
 ### Removed
 - `src/components/FloatingPopup.tsx`.
