@@ -8,10 +8,9 @@ This document is the single-file technical reference for **Floating Notes**. Pro
 
 ```text
 Floating-Notes/
-├── .env.example                               # Template for MONGODB_URI, NEXTAUTH_SECRET, NEXTAUTH_URL, GOOGLE_ID, GOOGLE_SECRET
 ├── .github/workflows/
 │   └── android-apk.yml                        # GitHub Actions CI building signed FloatNote-Android.apk + rolling android-latest release
-├── .gitignore                                 # Ignores node_modules/, .next/, out/, build/, android build caches/*.apk, .env* (except !.env.example), .vercel
+├── .gitignore                                 # Ignores node_modules/, .next/, out/, build/, android build caches/*.apk, .env*, .vercel
 ├── AGENTS.md                                  # Mandatory post-change docs sync, codebase map update, verification & commit rules
 ├── android/
 │   ├── build.gradle.kts                       # Root Android Gradle plugins (AGP 8.7.2, Kotlin 2.0.21)
@@ -138,7 +137,7 @@ Floating-Notes/
 | **Floating & PWA Engine** | `Document Picture-in-Picture API`, `BroadcastChannel`, PWA `beforeinstallprompt` & `window-controls-overlay` |
 | **State & Sync** | Zustand `^5.0.14` (`persist` with `partialize` -> `'floating-notes-storage'`), 0ms store + `800ms` debounced server sync |
 | **Auth & DB** | `next-auth` `^4.24.14`, `@auth/mongodb-adapter` `^3.11.2`, `bcryptjs` `^3.0.3`, `mongodb` `^6.10.0`, `mongoose` `^9.7.2` + `temp-server.ts` memory fallback |
-| **Env Vars** | `MONGODB_URI`, `NEXTAUTH_SECRET`, `NEXTAUTH_URL`, optional `GOOGLE_ID` & `GOOGLE_SECRET` (see `.env.example`) |
+| **Env Vars** | `MONGODB_URI`, `NEXTAUTH_SECRET`, `NEXTAUTH_URL`, optional `GOOGLE_ID` & `GOOGLE_SECRET` (`.env.local` locally / Vercel dashboard) |
 | **Verification** | `npm.cmd test` (`node --test src/lib/core.test.ts`), `npx.cmd tsc --noEmit`, `npm.cmd run lint`, `npm.cmd run build` |
 
 ---

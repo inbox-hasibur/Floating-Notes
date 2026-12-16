@@ -96,8 +96,8 @@ cd Floating-Notes
 # 2. Install dependencies
 npm install
 
-# 3. Copy environment variables (optional for basic guest mode)
-cp .env.example .env.local
+# 3. Create .env.local (for MongoDB, NextAuth, Google OAuth)
+# Add MONGODB_URI, NEXTAUTH_SECRET, NEXTAUTH_URL, NEXT_PUBLIC_SITE_URL, GOOGLE_ID, GOOGLE_SECRET
 
 # 4. Start development server
 npm run dev
@@ -105,7 +105,7 @@ npm run dev
 
 Open [http://localhost:3000](http://localhost:3000) in your browser. Guest mode runs cleanly out of the box using `localStorage` and [`temp-server.ts`](src/lib/temp-server.ts) in-memory fallback even before configuring `.env.local`.
 
-### Environment Variables (`.env.example`)
+### Environment Variables (`.env.local` / Vercel)
 
 - `MONGODB_URI` — MongoDB connection string (required for persisted Keyword, Account, and MongoDB Temp storage)
 - `NEXTAUTH_SECRET` — Session signing secret (auto-falls back cleanly during local dev if unset)

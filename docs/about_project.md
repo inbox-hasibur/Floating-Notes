@@ -85,7 +85,6 @@ Floating Notes (`FloatNote`) is a responsive, cross-platform note-taking applica
 
 ```text
 Floating-Notes/
-├── .env.example
 ├── .gitignore
 ├── AGENTS.md
 ├── README.md
