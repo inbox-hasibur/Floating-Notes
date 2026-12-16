@@ -99,19 +99,23 @@ class MainActivity : AppCompatActivity() {
             isAppearanceLightNavigationBars = true
         }
 
+        val mainRoot = findViewById<View>(R.id.mainRoot)
         mainWebView = findViewById(R.id.mainWebView)
         overlayPermBanner = findViewById(R.id.overlayPermBanner)
         findViewById<TextView>(R.id.btnGrantBanner).setOnClickListener {
             openOverlaySettings()
         }
 
-        ViewCompat.setOnApplyWindowInsetsListener(mainWebView) { view, insets ->
-            val barsAndIme = insets.getInsets(
-                WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.ime()
+        ViewCompat.setOnApplyWindowInsetsListener(mainRoot) { view, insets ->
+            val safeInsets = insets.getInsets(
+                WindowInsetsCompat.Type.systemBars() or
+                    WindowInsetsCompat.Type.displayCutout() or
+                    WindowInsetsCompat.Type.ime()
             )
-            view.setPadding(barsAndIme.left, barsAndIme.top, barsAndIme.right, barsAndIme.bottom)
-            insets
+            view.setPadding(safeInsets.left, safeInsets.top, safeInsets.right, safeInsets.bottom)
+            WindowInsetsCompat.CONSUMED
         }
+        ViewCompat.requestApplyInsets(mainRoot)
 
         configureWebView()
         mainWebView.loadUrl(getString(R.string.app_url))

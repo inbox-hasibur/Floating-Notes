@@ -22,11 +22,11 @@ Floating-Notes/
 │       └── src/main/
 │           ├── AndroidManifest.xml            # INTERNET, SYSTEM_ALERT_WINDOW, FOREGROUND_SERVICE_SPECIAL_USE, POST_NOTIFICATIONS, MainActivity, FloatingOverlayService
 │           ├── java/com/incodebd/floatnote/
-│           │   ├── MainActivity.kt            # WebView host (floatingnote.vercel.app) + AndroidFloatBridge JS interface + file chooser + overlay/notification permission flow
+│           │   ├── MainActivity.kt            # WebView host (floatingnote.vercel.app) + mainRoot safe-area insets + AndroidFloatBridge JS interface + file chooser + overlay/notification permission flow
 │           │   └── FloatingOverlayService.kt  # SYSTEM_ALERT_WINDOW foreground overlay service: light FIFA capsule <-> resizable card + dynamic IME focus
 │           └── res/
 │               ├── drawable/*.xml             # bg_capsule_pill, bg_overlay_card, ic_float_note (black), ic_notification (white), ic_launcher_foreground (white tile)
-│               ├── layout/*.xml               # activity_main.xml (with permission banner), layout_floating_overlay.xml
+│               ├── layout/*.xml               # activity_main.xml (mainRoot insets + permission banner), layout_floating_overlay.xml
 │               ├── mipmap-anydpi-v26/*.xml    # White-bg black-logo adaptive launcher icons
 │               └── values/*.xml               # colors.xml (#FAFAFA light monochrome), strings.xml (FloatingNote), themes.xml (Light.NoActionBar)
 ├── eslint.config.mjs                          # ESLint 9 flat config using eslint-config-next (core-web-vitals + typescript)
