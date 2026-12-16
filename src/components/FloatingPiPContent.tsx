@@ -1,6 +1,8 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
+import { useTheme } from 'next-themes';
+import { applyThemeToWindow, broadcastSyncEvent } from '@/lib/floating';
 import { useEditor, EditorContent, type Editor as TipTapEditor } from '@tiptap/react';
 import { useNoteStore } from '@/store/useNoteStore';
 import {
@@ -20,6 +22,8 @@ import {
   Check,
   Pin,
   Type,
+  Sun,
+  Moon,
 } from 'lucide-react';
 
 interface FloatingPiPContentProps {
@@ -44,6 +48,18 @@ export default function FloatingPiPContent({
 
   const [showToolbar, setShowToolbar] = useState(false);
   const [copied, setCopied] = useState(false);
+  const { theme, setTheme } = useTheme();
+
+  useEffect(() => {
+    const mode = theme === 'dark' ? 'dark' : 'light';
+    applyThemeToWindow(pipWindow, mode);
+  }, [theme, pipWindow]);
+
+  const togglePiPTheme = () => {
+    const next = theme === 'dark' ? 'light' : 'dark';
+    setTheme(next);
+    broadcastSyncEvent({ type: 'theme-changed', noteId: '', theme: next });
+  };
 
   useEffect(() => {
     activeIdRef.current = activeNoteId;
@@ -233,6 +249,17 @@ export default function FloatingPiPContent({
               title={showToolbar ? 'Hide formatting toolbar' : 'Show formatting toolbar'}
             >
               <Type size={12} />
+            </button>
+
+            <button
+              type="button"
+              onClick={togglePiPTheme}
+              className="p-1 rounded cursor-pointer transition-colors"
+              style={{ color: 'var(--text-muted)' }}
+              title={theme === 'dark' ? 'Switch to Light theme' : 'Switch to Dark theme'}
+              aria-label="Toggle theme"
+            >
+              {theme === 'dark' ? <Sun size={12} /> : <Moon size={12} />}
             </button>
 
             <button

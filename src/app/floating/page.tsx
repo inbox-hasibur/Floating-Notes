@@ -14,7 +14,8 @@ import { fileToCompressedDataUrl } from '@/lib/imageHelper';
 import { createCloudNote, updateCloudNote } from '@/lib/migrate';
 import { getNoteAccentHex } from '@/lib/noteColors';
 import FloatingToolbar from '@/components/FloatingToolbar';
-import { ArrowLeft, Pin, Plus, Type, Copy, Check } from 'lucide-react';
+import { useTheme } from 'next-themes';
+import { ArrowLeft, Pin, Plus, Type, Copy, Check, Sun, Moon } from 'lucide-react';
 
 interface StoredNoteItem {
   id: string;
@@ -77,6 +78,13 @@ export default function FloatingPage() {
   const [pinHint, setPinHint] = useState(false);
   const [showToolbar, setShowToolbar] = useState(false);
   const [copied, setCopied] = useState(false);
+  const { theme, setTheme } = useTheme();
+
+  const toggleFloatingTheme = () => {
+    const next = theme === 'dark' ? 'light' : 'dark';
+    setTheme(next);
+    broadcastSyncEvent({ type: 'theme-changed', noteId: '', theme: next });
+  };
 
   const saveContent = useCallback((html: string, nextTitle?: string) => {
     const id = noteIdRef.current;
@@ -517,6 +525,18 @@ export default function FloatingPage() {
             >
               <Type size={12} />
             </button>
+            {!isAndroidOverlay && (
+              <button
+                type="button"
+                onClick={toggleFloatingTheme}
+                className="p-1 rounded cursor-pointer"
+                style={{ color: 'var(--text-muted)' }}
+                title={theme === 'dark' ? 'Switch to Light theme' : 'Switch to Dark theme'}
+                aria-label="Toggle theme"
+              >
+                {theme === 'dark' ? <Sun size={12} /> : <Moon size={12} />}
+              </button>
+            )}
             <button
               type="button"
               onClick={handleCopyMd}

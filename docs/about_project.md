@@ -33,7 +33,7 @@
 | **Client State & Sync** | Zustand `^5.0.14` (`persist` with `partialize`), 0ms in-memory + 800ms debounced cloud sync | Key `floating-notes-storage` persisted locally; background IP temp sync when unauthenticated |
 | **Authentication** | NextAuth.js `^4.24.14`, `@auth/mongodb-adapter` `^3.11.2`, `bcryptjs` `^3.0.3` | JWT sessions (`CredentialsProvider` + `GoogleProvider`) + HttpOnly Keyword cookie |
 | **Database** | MongoDB (`mongodb` `^6.10.0`, `mongoose` `^9.7.2`) + `temp-server.ts` memory fallback | Unified `Note` schema supporting `'user'`, `'keyword'`, and `'temp'` (TTL index) |
-| **Android Floating App** | Kotlin, Android SDK 35 (`minSdk 26`), `SYSTEM_ALERT_WINDOW`, GitHub Actions CI | Companion overlay APK (`android/`) with draggable capsule bubble, corner resize, dynamic IME focus & `AndroidFloatBridge` |
+| **Android Floating App** | Kotlin, Android SDK 35 (`minSdk 26`), `SYSTEM_ALERT_WINDOW`, GitHub Actions CI | Companion overlay APK (`android/`) with shadowless `10dp` card (`bg_overlay_card.xml`), collapsible capsule bubble, corner resize, header Light/Dark toggle, dynamic IME focus & `AndroidFloatBridge` |
 
 ## 3. System Architecture
 

@@ -7,16 +7,22 @@ import android.app.NotificationManager
 import android.app.PendingIntent
 import android.app.Service
 import android.content.Intent
+import android.content.SharedPreferences
 import android.content.pm.ServiceInfo
 import android.graphics.Color
+import android.graphics.Outline
 import android.graphics.PixelFormat
+import android.graphics.drawable.GradientDrawable
 import android.net.Uri
 import android.os.Build
+import android.os.Handler
 import android.os.IBinder
+import android.os.Looper
 import android.view.Gravity
 import android.view.LayoutInflater
 import android.view.MotionEvent
 import android.view.View
+import android.view.ViewOutlineProvider
 import android.view.WindowManager
 import android.view.inputmethod.InputMethodManager
 import android.webkit.CookieManager
@@ -24,6 +30,8 @@ import android.webkit.WebResourceRequest
 import android.webkit.WebSettings
 import android.webkit.WebView
 import android.webkit.WebViewClient
+import android.widget.FrameLayout
+import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.TextView
 import androidx.core.app.NotificationCompat
@@ -38,18 +46,27 @@ class FloatingOverlayService : Service() {
         const val EXTRA_NOTE_ID = "extra_note_id"
         const val EXTRA_NOTE_TITLE = "extra_note_title"
 
+        const val PREFS_NAME = "floatnote_prefs"
+        const val PREF_IS_DARK = "is_dark"
+
         private const val CHANNEL_ID = "floatnote_overlay"
         private const val NOTIF_ID = 4107
     }
 
     private lateinit var windowManager: WindowManager
     private lateinit var imm: InputMethodManager
+    private lateinit var prefs: SharedPreferences
     private lateinit var overlayRoot: View
     private lateinit var capsulePill: LinearLayout
+    private lateinit var capsuleIcon: ImageView
     private lateinit var capsuleTitle: TextView
-    private lateinit var expandedCard: LinearLayout
+    private lateinit var expandedCard: FrameLayout
+    private lateinit var cardInner: LinearLayout
     private lateinit var dragBar: LinearLayout
+    private lateinit var dragBarIcon: ImageView
+    private lateinit var dragDivider: View
     private lateinit var overlayBarTitle: TextView
+    private lateinit var btnThemeToggle: ImageView
     private lateinit var btnModeToggle: TextView
     private lateinit var btnCollapse: TextView
     private lateinit var btnCloseOverlay: TextView
@@ -57,10 +74,14 @@ class FloatingOverlayService : Service() {
     private lateinit var overlayWebView: WebView
     private lateinit var layoutParams: WindowManager.LayoutParams
 
+    private val mainHandler = Handler(Looper.getMainLooper())
+    private var prefsListener: SharedPreferences.OnSharedPreferenceChangeListener? = null
+
     private var currentNoteId: String = ""
     private var currentNoteTitle: String = "Note"
     private var isCollapsed = false
     private var isFocusableMode = true
+    private var isDarkTheme = false
     private var savedCardWidth = 0
     private var savedCardHeight = 0
 
@@ -68,20 +89,42 @@ class FloatingOverlayService : Service() {
         super.onCreate()
         windowManager = getSystemService(WINDOW_SERVICE) as WindowManager
         imm = getSystemService(INPUT_METHOD_SERVICE) as InputMethodManager
+        prefs = getSharedPreferences(PREFS_NAME, MODE_PRIVATE)
+        isDarkTheme = prefs.getBoolean(PREF_IS_DARK, false)
 
         overlayRoot = LayoutInflater.from(this).inflate(R.layout.layout_floating_overlay, null)
         capsulePill = overlayRoot.findViewById(R.id.capsulePill)
+        capsuleIcon = overlayRoot.findViewById(R.id.capsuleIcon)
         capsuleTitle = overlayRoot.findViewById(R.id.capsuleTitle)
         expandedCard = overlayRoot.findViewById(R.id.expandedCard)
+        cardInner = overlayRoot.findViewById(R.id.cardInner)
         dragBar = overlayRoot.findViewById(R.id.dragBar)
+        dragBarIcon = overlayRoot.findViewById(R.id.dragBarIcon)
+        dragDivider = overlayRoot.findViewById(R.id.dragDivider)
         overlayBarTitle = overlayRoot.findViewById(R.id.overlayBarTitle)
+        btnThemeToggle = overlayRoot.findViewById(R.id.btnThemeToggle)
         btnModeToggle = overlayRoot.findViewById(R.id.btnModeToggle)
         btnCollapse = overlayRoot.findViewById(R.id.btnCollapse)
         btnCloseOverlay = overlayRoot.findViewById(R.id.btnCloseOverlay)
         resizeHandle = overlayRoot.findViewById(R.id.resizeHandle)
         overlayWebView = overlayRoot.findViewById(R.id.overlayWebView)
 
-        expandedCard.clipToOutline = true
+        configureCleanRoundedEdges()
+        applyOverlayTheme(isDarkTheme)
+
+        prefsListener = SharedPreferences.OnSharedPreferenceChangeListener { shared, key ->
+            if (key == PREF_IS_DARK) {
+                val nextDark = shared.getBoolean(PREF_IS_DARK, false)
+                mainHandler.post {
+                    if (isDarkTheme != nextDark) {
+                        isDarkTheme = nextDark
+                        applyOverlayTheme(nextDark)
+                    }
+                    syncThemeToWebView(nextDark)
+                }
+            }
+        }
+        prefs.registerOnSharedPreferenceChangeListener(prefsListener)
 
         val metrics = resources.displayMetrics
         savedCardWidth = minOf(dpToPx(320), metrics.widthPixels - dpToPx(24))
@@ -109,6 +152,41 @@ class FloatingOverlayService : Service() {
         windowManager.addView(overlayRoot, layoutParams)
     }
 
+    private fun configureCleanRoundedEdges() {
+        // Remove all native drop shadows so transparent WindowManager corners stay artifact-free
+        overlayRoot.elevation = 0f
+        capsulePill.elevation = 0f
+        capsulePill.stateListAnimator = null
+        expandedCard.elevation = 0f
+        expandedCard.stateListAnimator = null
+
+        val outerRadiusPx = dpToPx(10).toFloat()
+        val innerRadiusPx = dpToPx(9).toFloat()
+        val innerRadiusInt = dpToPx(9)
+
+        expandedCard.outlineProvider = object : ViewOutlineProvider() {
+            override fun getOutline(view: View, outline: Outline) {
+                outline.setRoundRect(0, 0, view.width, view.height, outerRadiusPx)
+            }
+        }
+        expandedCard.clipToOutline = true
+
+        cardInner.outlineProvider = object : ViewOutlineProvider() {
+            override fun getOutline(view: View, outline: Outline) {
+                outline.setRoundRect(0, 0, view.width, view.height, innerRadiusPx)
+            }
+        }
+        cardInner.clipToOutline = true
+
+        // Clip only the bottom corners of the WebView cleanly inside cardInner
+        overlayWebView.outlineProvider = object : ViewOutlineProvider() {
+            override fun getOutline(view: View, outline: Outline) {
+                outline.setRoundRect(0, -innerRadiusInt, view.width, view.height, innerRadiusPx)
+            }
+        }
+        overlayWebView.clipToOutline = true
+    }
+
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         if (intent?.action == ACTION_CLOSE) {
             stopSelf()
@@ -120,6 +198,12 @@ class FloatingOverlayService : Service() {
             startForeground(NOTIF_ID, notification, ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE)
         } else {
             startForeground(NOTIF_ID, notification)
+        }
+
+        val latestDark = prefs.getBoolean(PREF_IS_DARK, false)
+        if (isDarkTheme != latestDark) {
+            isDarkTheme = latestDark
+            applyOverlayTheme(latestDark)
         }
 
         if (intent?.action == ACTION_COLLAPSE) {
@@ -150,6 +234,7 @@ class FloatingOverlayService : Service() {
             overlayWebView.loadUrl(targetUrl)
         } else {
             overlayWebView.evaluateJavascript("window.dispatchEvent(new Event('storage'));", null)
+            syncThemeToWebView(isDarkTheme)
         }
         setOverlayFocusable(true)
         return START_STICKY
@@ -161,7 +246,7 @@ class FloatingOverlayService : Service() {
         cookieManager.setAcceptCookie(true)
         cookieManager.setAcceptThirdPartyCookies(overlayWebView, true)
 
-        overlayWebView.setBackgroundColor(Color.parseColor("#FAFAFA"))
+        overlayWebView.setBackgroundColor(Color.parseColor(if (isDarkTheme) "#16161A" else "#FFFFFF"))
         overlayWebView.isFocusable = true
         overlayWebView.isFocusableInTouchMode = true
         overlayWebView.settings.apply {
@@ -191,6 +276,7 @@ class FloatingOverlayService : Service() {
             override fun onPageFinished(view: WebView?, url: String?) {
                 super.onPageFinished(view, url)
                 CookieManager.getInstance().flush()
+                syncThemeToWebView(isDarkTheme)
             }
         }
 
@@ -209,6 +295,14 @@ class FloatingOverlayService : Service() {
                 setOverlayFocusable(false)
             }
             false
+        }
+
+        btnThemeToggle.setOnClickListener {
+            val nextDark = !isDarkTheme
+            isDarkTheme = nextDark
+            prefs.edit().putBoolean(PREF_IS_DARK, nextDark).apply()
+            applyOverlayTheme(nextDark)
+            syncThemeToWebView(nextDark)
         }
 
         btnModeToggle.setOnClickListener {
@@ -327,6 +421,73 @@ class FloatingOverlayService : Service() {
         })
     }
 
+    private fun applyOverlayTheme(isDark: Boolean) {
+        val cardBgHex = if (isDark) "#16161A" else "#FFFFFF"
+        val barBgHex = if (isDark) "#0E0E11" else "#F4F4F5"
+        val borderHex = if (isDark) "#34343C" else "#D4D4D8"
+        val dividerHex = if (isDark) "#242429" else "#E4E4E7"
+        val textHex = if (isDark) "#FAFAFA" else "#09090B"
+        val mutedHex = if (isDark) "#A1A1AA" else "#52525B"
+        val pillBgHex = if (isDark) "#F516161A" else "#F5FFFFFF"
+
+        expandedCard.background = GradientDrawable().apply {
+            shape = GradientDrawable.RECTANGLE
+            cornerRadius = dpToPx(10).toFloat()
+            setColor(Color.parseColor(cardBgHex))
+            setStroke(dpToPx(1), Color.parseColor(borderHex))
+        }
+
+        capsulePill.background = GradientDrawable().apply {
+            shape = GradientDrawable.RECTANGLE
+            cornerRadius = dpToPx(999).toFloat()
+            setColor(Color.parseColor(pillBgHex))
+            setStroke(dpToPx(1), Color.parseColor(borderHex))
+        }
+
+        val iconRes = if (isDark) R.drawable.ic_float_note_dark else R.drawable.ic_float_note
+        capsuleIcon.setImageResource(iconRes)
+        dragBarIcon.setImageResource(iconRes)
+        btnThemeToggle.setImageResource(if (isDark) R.drawable.ic_theme_sun else R.drawable.ic_theme_moon)
+
+        dragBar.setBackgroundColor(Color.parseColor(barBgHex))
+        dragDivider.setBackgroundColor(Color.parseColor(dividerHex))
+
+        val mutedColor = Color.parseColor(mutedHex)
+        overlayBarTitle.setTextColor(mutedColor)
+        btnCollapse.setTextColor(mutedColor)
+        btnCloseOverlay.setTextColor(mutedColor)
+        resizeHandle.setTextColor(mutedColor)
+        capsuleTitle.setTextColor(Color.parseColor(textHex))
+        overlayWebView.setBackgroundColor(Color.parseColor(cardBgHex))
+        updateModeToggleAppearance()
+    }
+
+    private fun updateModeToggleAppearance() {
+        btnModeToggle.text = if (isFocusableMode) "Type" else "Pass"
+        val colorHex = when {
+            isFocusableMode && isDarkTheme -> "#FAFAFA"
+            isFocusableMode -> "#09090B"
+            isDarkTheme -> "#A1A1AA"
+            else -> "#52525B"
+        }
+        btnModeToggle.setTextColor(Color.parseColor(colorHex))
+    }
+
+    private fun syncThemeToWebView(isDark: Boolean) {
+        val mode = if (isDark) "dark" else "light"
+        val script = """
+            (function(mode) {
+              try { localStorage.setItem('theme', mode); } catch (e) {}
+              var root = document.documentElement;
+              root.classList.remove('light', 'dark');
+              root.classList.add(mode);
+              root.style.colorScheme = mode;
+              window.dispatchEvent(new CustomEvent('floatnote-theme-sync', { detail: { theme: mode } }));
+            })('$mode');
+        """.trimIndent()
+        overlayWebView.evaluateJavascript(script, null)
+    }
+
     private fun setCollapsed(collapse: Boolean) {
         isCollapsed = collapse
         if (collapse) {
@@ -357,10 +518,7 @@ class FloatingOverlayService : Service() {
             baseFlags or WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE
         }
 
-        btnModeToggle.text = if (isFocusableMode) "Type" else "Pass"
-        btnModeToggle.setTextColor(
-            if (isFocusableMode) Color.parseColor("#09090B") else Color.parseColor("#52525B")
-        )
+        updateModeToggleAppearance()
         updateOverlayLayoutSafe()
 
         if (focusable && !isCollapsed) {
@@ -431,6 +589,8 @@ class FloatingOverlayService : Service() {
     }
 
     override fun onDestroy() {
+        prefsListener?.let { prefs.unregisterOnSharedPreferenceChangeListener(it) }
+        prefsListener = null
         CookieManager.getInstance().flush()
         try {
             windowManager.removeView(overlayRoot)

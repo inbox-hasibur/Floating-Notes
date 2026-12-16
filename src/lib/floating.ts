@@ -26,11 +26,13 @@ export interface SyncBroadcastMessage {
     | 'popup-opened'
     | 'popup-closed'
     | 'request-repin'
-    | 'close-popup';
+    | 'close-popup'
+    | 'theme-changed';
   noteId: string;
   title?: string;
   content?: string;
   updatedAt?: number;
+  theme?: 'light' | 'dark';
 }
 
 const BROADCAST_CHANNEL_NAME = 'floatnote-sync';
@@ -72,6 +74,15 @@ export function isMobileViewport(): boolean {
     window.innerWidth < 768 ||
     /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent)
   );
+}
+
+export function applyThemeToWindow(targetWin: Window, mode: 'light' | 'dark'): void {
+  try {
+    const docEl = targetWin.document.documentElement;
+    docEl.classList.remove('light', 'dark');
+    docEl.classList.add(mode);
+    docEl.style.setProperty('color-scheme', mode);
+  } catch {}
 }
 
 function copyStylesToWindow(targetWin: Window): void {

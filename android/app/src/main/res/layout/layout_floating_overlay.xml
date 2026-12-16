@@ -2,15 +2,17 @@
 <FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:id="@+id/overlayRoot"
     android:layout_width="match_parent"
-    android:layout_height="match_parent">
+    android:layout_height="match_parent"
+    android:background="@android:color/transparent"
+    android:elevation="0dp">
 
-    <!-- Collapsed FIFA-score style draggable capsule -->
+    <!-- Collapsed FIFA-score style draggable capsule (border instead of shadow for clean edges) -->
     <LinearLayout
         android:id="@+id/capsulePill"
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
         android:background="@drawable/bg_capsule_pill"
-        android:elevation="12dp"
+        android:elevation="0dp"
         android:gravity="center_vertical"
         android:orientation="horizontal"
         android:paddingHorizontal="12dp"
@@ -18,8 +20,9 @@
         android:visibility="gone">
 
         <ImageView
-            android:layout_width="16dp"
-            android:layout_height="16dp"
+            android:id="@+id/capsuleIcon"
+            android:layout_width="15dp"
+            android:layout_height="15dp"
             android:contentDescription="@string/app_name"
             android:src="@drawable/ic_float_note" />
 
@@ -37,102 +40,122 @@
             android:textStyle="bold" />
     </LinearLayout>
 
-    <!-- Expanded editable floating note card -->
-    <LinearLayout
+    <!-- Expanded editable floating note card (10dp corners, zero elevation shadow, 1dp crisp border) -->
+    <FrameLayout
         android:id="@+id/expandedCard"
         android:layout_width="match_parent"
         android:layout_height="match_parent"
         android:background="@drawable/bg_overlay_card"
-        android:elevation="14dp"
-        android:orientation="vertical">
+        android:elevation="0dp"
+        android:padding="1dp">
 
         <LinearLayout
-            android:id="@+id/dragBar"
+            android:id="@+id/cardInner"
             android:layout_width="match_parent"
-            android:layout_height="30dp"
-            android:background="@color/bg_surface"
-            android:gravity="center_vertical"
-            android:orientation="horizontal"
-            android:paddingHorizontal="10dp">
+            android:layout_height="match_parent"
+            android:clipChildren="true"
+            android:orientation="vertical">
 
-            <ImageView
-                android:layout_width="13dp"
-                android:layout_height="13dp"
-                android:contentDescription="@string/app_name"
-                android:src="@drawable/ic_float_note" />
-
-            <TextView
-                android:id="@+id/overlayBarTitle"
-                android:layout_width="0dp"
-                android:layout_height="wrap_content"
-                android:layout_marginStart="6dp"
-                android:layout_weight="1"
-                android:ellipsize="end"
-                android:singleLine="true"
-                android:text="FloatingNote · Drag"
-                android:textColor="@color/text_muted"
-                android:textSize="11sp"
-                android:textStyle="bold" />
-
-            <TextView
-                android:id="@+id/btnModeToggle"
-                android:layout_width="wrap_content"
-                android:layout_height="24dp"
-                android:gravity="center"
-                android:paddingHorizontal="7dp"
-                android:text="Type"
-                android:textColor="@color/text_primary"
-                android:textSize="10.5sp"
-                android:textStyle="bold" />
-
-            <TextView
-                android:id="@+id/btnCollapse"
-                android:layout_width="28dp"
-                android:layout_height="28dp"
-                android:gravity="center"
-                android:text="—"
-                android:textColor="@color/text_muted"
-                android:textSize="13sp"
-                android:textStyle="bold" />
-
-            <TextView
-                android:id="@+id/btnCloseOverlay"
-                android:layout_width="28dp"
-                android:layout_height="28dp"
-                android:gravity="center"
-                android:text="✕"
-                android:textColor="@color/text_muted"
-                android:textSize="12sp"
-                android:textStyle="bold" />
-        </LinearLayout>
-
-        <View
-            android:layout_width="match_parent"
-            android:layout_height="1dp"
-            android:background="@color/border_subtle" />
-
-        <FrameLayout
-            android:layout_width="match_parent"
-            android:layout_height="0dp"
-            android:layout_weight="1">
-
-            <WebView
-                android:id="@+id/overlayWebView"
+            <LinearLayout
+                android:id="@+id/dragBar"
                 android:layout_width="match_parent"
-                android:layout_height="match_parent" />
+                android:layout_height="31dp"
+                android:background="@color/bg_surface"
+                android:gravity="center_vertical"
+                android:orientation="horizontal"
+                android:paddingStart="10dp"
+                android:paddingEnd="4dp">
 
-            <TextView
-                android:id="@+id/resizeHandle"
-                android:layout_width="24dp"
-                android:layout_height="24dp"
-                android:layout_gravity="bottom|end"
-                android:gravity="bottom|end"
-                android:paddingEnd="4dp"
-                android:paddingBottom="2dp"
-                android:text="◢"
-                android:textColor="@color/text_muted"
-                android:textSize="11sp" />
-        </FrameLayout>
-    </LinearLayout>
+                <ImageView
+                    android:id="@+id/dragBarIcon"
+                    android:layout_width="13dp"
+                    android:layout_height="13dp"
+                    android:contentDescription="@string/app_name"
+                    android:src="@drawable/ic_float_note" />
+
+                <TextView
+                    android:id="@+id/overlayBarTitle"
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_marginStart="6dp"
+                    android:layout_weight="1"
+                    android:ellipsize="end"
+                    android:singleLine="true"
+                    android:text="FloatingNote"
+                    android:textColor="@color/text_muted"
+                    android:textSize="11sp"
+                    android:textStyle="bold" />
+
+                <ImageView
+                    android:id="@+id/btnThemeToggle"
+                    android:layout_width="26dp"
+                    android:layout_height="26dp"
+                    android:contentDescription="Toggle light or dark theme"
+                    android:padding="6dp"
+                    android:src="@drawable/ic_theme_moon" />
+
+                <TextView
+                    android:id="@+id/btnModeToggle"
+                    android:layout_width="wrap_content"
+                    android:layout_height="24dp"
+                    android:gravity="center"
+                    android:paddingHorizontal="6dp"
+                    android:text="Type"
+                    android:textColor="@color/text_primary"
+                    android:textSize="10.5sp"
+                    android:textStyle="bold" />
+
+                <TextView
+                    android:id="@+id/btnCollapse"
+                    android:layout_width="26dp"
+                    android:layout_height="26dp"
+                    android:gravity="center"
+                    android:text="—"
+                    android:textColor="@color/text_muted"
+                    android:textSize="13sp"
+                    android:textStyle="bold" />
+
+                <TextView
+                    android:id="@+id/btnCloseOverlay"
+                    android:layout_width="26dp"
+                    android:layout_height="26dp"
+                    android:gravity="center"
+                    android:text="✕"
+                    android:textColor="@color/text_muted"
+                    android:textSize="11.5sp"
+                    android:textStyle="bold" />
+            </LinearLayout>
+
+            <View
+                android:id="@+id/dragDivider"
+                android:layout_width="match_parent"
+                android:layout_height="1dp"
+                android:background="@color/border_subtle" />
+
+            <FrameLayout
+                android:id="@+id/overlayWebHost"
+                android:layout_width="match_parent"
+                android:layout_height="0dp"
+                android:layout_weight="1">
+
+                <WebView
+                    android:id="@+id/overlayWebView"
+                    android:layout_width="match_parent"
+                    android:layout_height="match_parent" />
+
+                <TextView
+                    android:id="@+id/resizeHandle"
+                    android:layout_width="24dp"
+                    android:layout_height="24dp"
+                    android:layout_gravity="bottom|end"
+                    android:gravity="bottom|end"
+                    android:paddingEnd="5dp"
+                    android:paddingBottom="3dp"
+                    android:text="◢"
+                    android:textColor="@color/text_muted"
+                    android:textSize="10.5sp" />
+            </FrameLayout>
+        </LinearLayout>
+    </FrameLayout>
 
 </FrameLayout>

@@ -4,7 +4,7 @@ import { useState, useRef, useEffect, useMemo, useSyncExternalStore } from 'reac
 import { compareNotesOrder, Note, NoteColor, useNoteStore } from '@/store/useNoteStore';
 import { signOut, useSession } from 'next-auth/react';
 import { useTheme } from 'next-themes';
-import { getAndroidBridge, openPopupWindow } from '@/lib/floating';
+import { broadcastSyncEvent, getAndroidBridge, openPopupWindow } from '@/lib/floating';
 import { htmlToPlainText } from '@/lib/exporter';
 import { markdownToHtml } from '@/lib/markdownHelper';
 import { NOTE_COLORS, getNoteAccentHex } from '@/lib/noteColors';
@@ -142,7 +142,7 @@ export default function Sidebar() {
   const [signingOut, setSigningOut] = useState(false);
   const { canInstall, isStandalone, platformHint } = usePwaStatus();
   const isAndroidApp = useSyncExternalStore(
-    () => () => {},
+    () => () => { },
     () => Boolean(getAndroidBridge()),
     () => false
   );
@@ -158,11 +158,6 @@ export default function Sidebar() {
   const popoverInputRef = useRef<HTMLInputElement>(null);
   const newGroupInputRef = useRef<HTMLInputElement>(null);
   const importInputRef = useRef<HTMLInputElement>(null);
-
-  useEffect(() => {
-    if (!mounted) return;
-    getAndroidBridge()?.setThemeMode?.(theme === 'dark');
-  }, [mounted, theme]);
 
   useEffect(() => {
     if (editingTitleId && editInputRef.current) {
@@ -745,7 +740,11 @@ export default function Sidebar() {
             {mounted && (
               <button
                 type="button"
-                onClick={() => setTheme(theme === 'dark' ? 'light' : 'dark')}
+                onClick={() => {
+                  const next = theme === 'dark' ? 'light' : 'dark';
+                  setTheme(next);
+                  broadcastSyncEvent({ type: 'theme-changed', noteId: '', theme: next });
+                }}
                 className="p-2 rounded-lg transition-colors cursor-pointer"
                 style={{ color: 'var(--text-muted)' }}
                 aria-label="Toggle theme"

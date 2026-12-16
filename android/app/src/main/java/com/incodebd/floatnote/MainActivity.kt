@@ -3,6 +3,7 @@ package com.incodebd.floatnote
 import android.Manifest
 import android.annotation.SuppressLint
 import android.content.Intent
+import android.content.SharedPreferences
 import android.content.pm.PackageManager
 import android.graphics.Color
 import android.net.Uri
@@ -53,6 +54,8 @@ class MainActivity : AppCompatActivity() {
     private var lastInsetsBottom = 0
     private var lastInsetsLeft = 0
     private var lastInsetsRight = 0
+    private var isDarkTheme = false
+    private var prefsListener: SharedPreferences.OnSharedPreferenceChangeListener? = null
 
     private val fileChooserLauncher = registerForActivityResult(
         ActivityResultContracts.StartActivityForResult()
@@ -118,7 +121,23 @@ class MainActivity : AppCompatActivity() {
             openOverlaySettings()
         }
 
-        applyNativeThemeColors(isDark = false)
+        val prefs = getSharedPreferences(FloatingOverlayService.PREFS_NAME, MODE_PRIVATE)
+        isDarkTheme = prefs.getBoolean(FloatingOverlayService.PREF_IS_DARK, false)
+        applyNativeThemeColors(isDarkTheme)
+
+        prefsListener = SharedPreferences.OnSharedPreferenceChangeListener { shared, key ->
+            if (key == FloatingOverlayService.PREF_IS_DARK) {
+                val nextDark = shared.getBoolean(FloatingOverlayService.PREF_IS_DARK, false)
+                runOnUiThread {
+                    if (isDarkTheme != nextDark) {
+                        isDarkTheme = nextDark
+                        applyNativeThemeColors(nextDark)
+                        syncThemeToMainWebView(nextDark)
+                    }
+                }
+            }
+        }
+        prefs.registerOnSharedPreferenceChangeListener(prefsListener)
 
         ViewCompat.setOnApplyWindowInsetsListener(mainRoot) { _, insets ->
             insetsReceived = true
@@ -214,6 +233,7 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun applyNativeThemeColors(isDark: Boolean) {
+        isDarkTheme = isDark
         val bgHex = if (isDark) "#09090B" else "#FAFAFA"
         val bgColor = Color.parseColor(bgHex)
         window.statusBarColor = bgColor
@@ -228,6 +248,22 @@ class MainActivity : AppCompatActivity() {
         rightCutoutSpacer.setBackgroundColor(bgColor)
         navBarSpacer.setBackgroundColor(bgColor)
         mainWebView.setBackgroundColor(bgColor)
+    }
+
+    private fun syncThemeToMainWebView(isDark: Boolean) {
+        val mode = if (isDark) "dark" else "light"
+        val script = """
+            (function(mode) {
+              try { localStorage.setItem('theme', mode); } catch (e) {}
+              var root = document.documentElement;
+              if (root.classList.contains(mode) && root.style.colorScheme === mode) return;
+              root.classList.remove('light', 'dark');
+              root.classList.add(mode);
+              root.style.colorScheme = mode;
+              window.dispatchEvent(new CustomEvent('floatnote-theme-sync', { detail: { theme: mode } }));
+            })('$mode');
+        """.trimIndent()
+        mainWebView.evaluateJavascript(script, null)
     }
 
     private fun maybePromptOverlayOnFirstLaunch() {
@@ -250,8 +286,24 @@ class MainActivity : AppCompatActivity() {
     override fun onResume() {
         super.onResume()
         mainWebView.onResume()
+        val latestDark = getSharedPreferences(FloatingOverlayService.PREFS_NAME, MODE_PRIVATE)
+            .getBoolean(FloatingOverlayService.PREF_IS_DARK, false)
+        if (latestDark != isDarkTheme) {
+            isDarkTheme = latestDark
+            applyNativeThemeColors(latestDark)
+            syncThemeToMainWebView(latestDark)
+        }
         updatePermissionBanner()
         mainRoot.post { applySafeAreaSpacers() }
+    }
+
+    override fun onDestroy() {
+        prefsListener?.let {
+            getSharedPreferences(FloatingOverlayService.PREFS_NAME, MODE_PRIVATE)
+                .unregisterOnSharedPreferenceChangeListener(it)
+        }
+        prefsListener = null
+        super.onDestroy()
     }
 
     override fun onPause() {
@@ -421,6 +473,10 @@ class MainActivity : AppCompatActivity() {
         @JavascriptInterface
         fun setThemeMode(isDark: Boolean) {
             runOnUiThread {
+                val prefs = getSharedPreferences(FloatingOverlayService.PREFS_NAME, MODE_PRIVATE)
+                if (prefs.getBoolean(FloatingOverlayService.PREF_IS_DARK, false) != isDark) {
+                    prefs.edit().putBoolean(FloatingOverlayService.PREF_IS_DARK, isDark).apply()
+                }
                 applyNativeThemeColors(isDark)
             }
         }
