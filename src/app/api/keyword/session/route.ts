@@ -14,6 +14,13 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: check.error }, { status: 400 });
     }
 
+    if (!process.env.MONGODB_URI) {
+      return NextResponse.json(
+        { error: 'MONGODB_URI is not configured in environment variables.' },
+        { status: 503 }
+      );
+    }
+
     const keywordHash = hashKeyword(check.normalized);
     await dbConnect();
     const noteCount = await Note.countDocuments({
@@ -30,6 +37,7 @@ export async function POST(request: Request) {
     response.cookies.set(KEYWORD_COOKIE_NAME, encodeURIComponent(check.normalized), {
       httpOnly: true,
       sameSite: 'lax',
+      secure: process.env.NODE_ENV === 'production',
       path: '/',
       maxAge: 60 * 60 * 24 * 30,
     });
@@ -38,7 +46,7 @@ export async function POST(request: Request) {
   } catch (error) {
     console.error('POST /api/keyword/session error:', error);
     return NextResponse.json(
-      { error: 'Unable to open keyword space. Check database connection.' },
+      { error: 'Database connection failed. Check MONGODB_URI and Atlas Network Access (0.0.0.0/0).' },
       { status: 500 }
     );
   }

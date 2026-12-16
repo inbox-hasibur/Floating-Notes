@@ -46,24 +46,35 @@ export async function getAuthOptions(): Promise<NextAuthOptions> {
         const password = credentials?.password;
         if (!email || !password) return null;
 
-        try {
-          const mod = await import('@/lib/db/mongodbClient');
-          const getClientPromise = mod.default;
-          const db = (await getClientPromise()).db();
-          const user = await db.collection('users').findOne({ email });
-          if (!user || typeof user.password !== 'string') return null;
-
-          const isValid = await bcrypt.compare(password, user.password);
-          if (!isValid) return null;
-
-          return {
-            id: String(user._id),
-            email: String(user.email),
-            name: typeof user.name === 'string' ? user.name : email.split('@')[0],
-          };
-        } catch {
-          return null;
+        if (!process.env.MONGODB_URI) {
+          throw new Error('MONGODB_URI is not configured in environment variables.');
         }
+
+        const mod = await import('@/lib/db/mongodbClient');
+        const getClientPromise = mod.default;
+        let db;
+        try {
+          db = (await getClientPromise()).db();
+        } catch {
+          throw new Error(
+            'Database connection failed. Check MONGODB_URI and Atlas Network Access (0.0.0.0/0).'
+          );
+        }
+
+        const user = await db.collection('users').findOne({ email });
+        if (!user) return null;
+        if (typeof user.password !== 'string') {
+          throw new Error('This email is registered with Google. Please use the Google tab.');
+        }
+
+        const isValid = await bcrypt.compare(password, user.password);
+        if (!isValid) return null;
+
+        return {
+          id: String(user._id),
+          email: String(user.email),
+          name: typeof user.name === 'string' ? user.name : email.split('@')[0],
+        };
       },
     }),
   ];
@@ -81,6 +92,10 @@ export async function getAuthOptions(): Promise<NextAuthOptions> {
     adapter,
     secret: resolveAuthSecret(),
     providers,
+    pages: {
+      signIn: '/',
+      error: '/',
+    },
     session: {
       strategy: 'jwt',
     },

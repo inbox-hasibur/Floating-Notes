@@ -26,6 +26,23 @@ import {
 
 type AuthTab = 'keyword' | 'email' | 'google';
 
+function formatOAuthError(code: string | null): string {
+  if (!code) return '';
+  switch (code) {
+    case 'OAuthAccountNotLinked':
+      return 'This email is already registered with Email/Password. Please sign in using the Email tab.';
+    case 'OAuthSignin':
+    case 'OAuthCallback':
+      return 'Google sign-in failed. Verify GOOGLE_ID, GOOGLE_SECRET, NEXTAUTH_URL, and Google Cloud Authorized Redirect URI.';
+    case 'Configuration':
+      return 'Server authentication configuration is incomplete (check NEXTAUTH_SECRET / GOOGLE_ID / GOOGLE_SECRET).';
+    case 'AccessDenied':
+      return 'Google sign-in access was denied or cancelled.';
+    default:
+      return `Authentication failed (${code}).`;
+  }
+}
+
 function WorkspaceModalInner() {
   const {
     setWorkspaceModalOpen,
@@ -35,21 +52,36 @@ function WorkspaceModalInner() {
   } = useNoteStore();
   const { data: session, status } = useSession();
 
-  const [tab, setTab] = useState<AuthTab>(() =>
-    workspaceMode === 'account' ? 'email' : 'keyword'
+  const [initialOAuthErr] = useState(() =>
+    typeof window !== 'undefined'
+      ? new URLSearchParams(window.location.search).get('error')
+      : null
   );
+
+  const [tab, setTab] = useState<AuthTab>(() => {
+    if (initialOAuthErr) return 'google';
+    return workspaceMode === 'account' ? 'email' : 'keyword';
+  });
   const [keywordInput, setKeywordInput] = useState(() =>
     workspaceMode === 'keyword' ? activeKeyword : ''
   );
   const [mergeLocal, setMergeLocal] = useState(true);
   const [busy, setBusy] = useState(false);
-  const [error, setError] = useState('');
+  const [error, setError] = useState(() => formatOAuthError(initialOAuthErr));
 
   const [isRegister, setIsRegister] = useState(false);
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [googleAvailable, setGoogleAvailable] = useState<boolean | null>(null);
+
+  useEffect(() => {
+    if (initialOAuthErr && typeof window !== 'undefined') {
+      const url = new URL(window.location.href);
+      url.searchParams.delete('error');
+      window.history.replaceState({}, '', url.pathname + url.search + url.hash);
+    }
+  }, [initialOAuthErr]);
 
   useEffect(() => {
     let active = true;
@@ -109,7 +141,11 @@ function WorkspaceModalInner() {
       });
 
       if (!signInRes || signInRes.error) {
-        setError('Invalid email or password.');
+        const errMsg =
+          signInRes?.error && signInRes.error !== 'CredentialsSignin'
+            ? signInRes.error
+            : 'Invalid email or password.';
+        setError(errMsg);
         setBusy(false);
         return;
       }
@@ -538,6 +574,12 @@ function WorkspaceModalInner() {
                   </strong>
                   Your notes stay locked to your Google account across desktop and mobile devices. Recommended for private or sensitive notes.
                 </div>
+
+                {error && (
+                  <p className="text-xs font-medium text-left" style={{ color: 'var(--danger)' }}>
+                    {error}
+                  </p>
+                )}
 
                 {googleAvailable === false ? (
                   <p

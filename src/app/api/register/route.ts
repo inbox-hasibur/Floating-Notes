@@ -21,6 +21,13 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: 'Password must be at least 6 characters.' }, { status: 400 });
     }
 
+    if (!process.env.MONGODB_URI) {
+      return NextResponse.json(
+        { error: 'MONGODB_URI is not configured in environment variables.' },
+        { status: 503 }
+      );
+    }
+
     const db = (await getClientPromise()).db();
     const existing = await db.collection('users').findOne({ email });
     if (existing) {
@@ -40,6 +47,9 @@ export async function POST(request: Request) {
     return NextResponse.json({ success: true, userId: String(result.insertedId) }, { status: 201 });
   } catch (error) {
     console.error('Register error:', error);
-    return NextResponse.json({ error: 'Registration failed. Please try again.' }, { status: 500 });
+    return NextResponse.json(
+      { error: 'Database connection failed. Check MONGODB_URI and Atlas Network Access (0.0.0.0/0).' },
+      { status: 500 }
+    );
   }
 }

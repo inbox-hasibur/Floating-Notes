@@ -19,6 +19,14 @@ export default function WorkspaceCoordinator() {
   const hydratedRef = useRef<string | null>(null);
 
   useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const oauthErr = new URLSearchParams(window.location.search).get('error');
+    if (oauthErr) {
+      useNoteStore.getState().setWorkspaceModalOpen(true);
+    }
+  }, []);
+
+  useEffect(() => {
     if (status === 'loading') return;
 
     if (status === 'authenticated') {
