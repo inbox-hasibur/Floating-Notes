@@ -248,7 +248,7 @@ flowchart TD
 | `src/app/page.tsx` | `WorkspaceCoordinator`, `Sidebar`, `Editor`, `WorkspaceModal`, `FloatingMiniPad` | None (Server Component) | `/` route |
 | `src/components/WorkspaceCoordinator.tsx` | `useNoteStore`, `workspaceActions` | `next-auth/react` (`useSession`), `sessionStorage` | `src/app/page.tsx` |
 | `src/components/WorkspaceModal.tsx` | `useNoteStore`, `keyword`, `workspaceActions` | `next-auth/react`, `fetch('/api/register')` | `src/app/page.tsx` |
-| `src/components/Sidebar.tsx` | `useNoteStore`, `exporter`, `floating`, `markdownHelper`, `noteColors`, `pwa`, `workspaceActions` | `next-auth/react`, `next-themes`, `File.text()` | `src/app/page.tsx` |
+| `src/components/Sidebar.tsx` | `useNoteStore`, `exporter`, `floating`, `markdownHelper`, `noteColors`, `pwa`, `workspaceActions` | `next-auth/react` (`useSession`, `signOut`), `next-themes`, `File.text()` | `src/app/page.tsx` |
 | `src/components/Editor.tsx` | `useNoteStore`, `noteColors`, `exporter`, `imageHelper`, `markdownHelper`, `editorExtensions`, `floating`, `workspaceActions`, `FloatingDock`, `FontHeadingControls` | `@tiptap/react`, `navigator.clipboard`, `document.hasFocus()` | `src/app/page.tsx` |
 | `src/components/FloatingDock.tsx` | `useNoteStore`, `floating`, `FloatingPiPContent`, `MobileFloatModal` | `react-dom` (`createPortal`), `useSyncExternalStore`, `BroadcastChannel` | `src/components/Editor.tsx` |
 | `src/components/MobileFloatModal.tsx` | `pwa`, `site` | `react-dom` (`createPortal`), `next/navigation`, `usePwaStatus`, `promptPwaInstall` | `FloatingDock.tsx` |

@@ -93,3 +93,4 @@
 ### Sprint 15 - FloatingNote Rebrand, White-BG Black Logo & Light Default `[x]`
 - [x] Unified brand name to **`FloatingNote`** (removing `(FloatNote)` bracket variants), updated canonical URLs (`https://floatingnote.vercel.app`) across `site.ts`, Android `strings.xml` + `MainActivity.kt` + `FloatingOverlayService.kt`, `README.md`, `public/llms.txt`, and `guide/page.tsx`.
 - [x] Switched default theme everywhere to **Light Mode** (`ThemeProvider.tsx`, `manifest.json`, `themes.xml`, `colors.xml`), regenerated white-background black-logo `icon.svg` + PNG assets (`192`, `512`, maskable, `apple-touch-icon`), and added dedicated notification icon `ic_notification.xml`.
+- [x] Updated Sidebar quick-access card to **Quick Sign In** + direct 1-click **Sign Out / Exit** button, aligned Editor `<h1>` with `FloatingNote`, and added optional Search Console `verification` metadata hook.

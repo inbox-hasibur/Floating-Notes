@@ -424,7 +424,7 @@ export default function Editor() {
                 Side-by-side floating sticky notes
               </span>
               <h1 className="text-2xl sm:text-3xl font-bold tracking-tight">
-                Online Sticky Notes &amp; Always-on-Top Notes.
+                FloatingNote &mdash; Free Online Sticky Notes &amp; Always-on-Top Notes.
               </h1>
               <p className="text-sm leading-relaxed" style={{ color: 'var(--text-muted)' }}>
                 Start writing quick notes immediately without login (saved across reloads and tabs),

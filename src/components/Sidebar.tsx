@@ -2,7 +2,7 @@
 
 import { useState, useRef, useEffect, useMemo, useSyncExternalStore } from 'react';
 import { compareNotesOrder, Note, NoteColor, useNoteStore } from '@/store/useNoteStore';
-import { useSession } from 'next-auth/react';
+import { signOut, useSession } from 'next-auth/react';
 import { useTheme } from 'next-themes';
 import { openPopupWindow } from '@/lib/floating';
 import { htmlToPlainText } from '@/lib/exporter';
@@ -12,6 +12,7 @@ import {
   createAndSyncNote,
   deleteAndSyncNote,
   deleteGroupAndSync,
+  disconnectToLocalWorkspace,
   refreshActiveCloudWorkspace,
   renameGroupAndSync,
   reorderNoteAndSync,
@@ -42,6 +43,7 @@ import {
   ArrowDown,
   Check,
   Download,
+  LogOut,
 } from 'lucide-react';
 
 import { promptPwaInstall, usePwaStatus } from '@/lib/pwa';
@@ -137,6 +139,7 @@ export default function Sidebar() {
   const [cardNewGroupColor, setCardNewGroupColor] = useState<NoteColor>('default');
 
   const [dragNoteId, setDragNoteId] = useState<string | null>(null);
+  const [signingOut, setSigningOut] = useState(false);
   const { canInstall, isStandalone } = usePwaStatus();
   const [dropTarget, setDropTarget] = useState<{
     group: string;
@@ -753,17 +756,19 @@ export default function Sidebar() {
         </div>
 
         <div className="px-3 pt-3 pb-2 space-y-2 shrink-0">
-          <button
-            type="button"
-            onClick={() => setWorkspaceModalOpen(true)}
-            className="w-full flex items-center justify-between gap-2 px-3 py-2 rounded-xl text-left transition-colors cursor-pointer"
+          <div
+            className="w-full flex items-center justify-between gap-2 px-3 py-2 rounded-xl transition-colors"
             style={{
               background: 'var(--bg-alt)',
               border: '1px solid var(--border)',
             }}
-            title="Switch between Guest, Keyword, Email, or Google workspace"
           >
-            <div className="flex items-center gap-2 min-w-0">
+            <button
+              type="button"
+              onClick={() => setWorkspaceModalOpen(true)}
+              className="flex items-center gap-2 min-w-0 flex-1 text-left cursor-pointer hover:opacity-85"
+              title="Open Quick Sign In (Keyword, Email, or Google)"
+            >
               {status === 'authenticated' || workspaceMode === 'account' ? (
                 <ShieldCheck size={15} style={{ color: 'var(--text)' }} className="shrink-0" />
               ) : workspaceMode === 'keyword' ? (
@@ -777,28 +782,58 @@ export default function Sidebar() {
                     ? session?.user?.name || session?.user?.email || 'Account'
                     : workspaceMode === 'keyword'
                       ? `Keyword: ${activeKeyword}`
-                      : 'Quick Scratchpad'}
+                      : 'Quick Sign In'}
                 </div>
                 <div className="text-[10px] truncate" style={{ color: 'var(--text-muted)' }}>
                   {status === 'authenticated'
                     ? 'Private cloud sync'
                     : workspaceMode === 'keyword'
                       ? 'Everyday notes (no password)'
-                      : 'Sign in: Keyword / Email / Google'}
+                      : 'Keyword · Email · Google'}
                 </div>
               </div>
-            </div>
-            <span
-              className="text-[10px] font-medium px-2 py-0.5 rounded-md shrink-0"
-              style={{
-                background: 'var(--bg-card)',
-                color: 'var(--text)',
-                border: '1px solid var(--border-strong)',
-              }}
-            >
-              Access
-            </span>
-          </button>
+            </button>
+
+            {status === 'authenticated' || workspaceMode === 'keyword' ? (
+              <button
+                type="button"
+                disabled={signingOut}
+                onClick={async () => {
+                  setSigningOut(true);
+                  try {
+                    if (status === 'authenticated') {
+                      await signOut({ redirect: false });
+                    }
+                    await disconnectToLocalWorkspace(true);
+                  } finally {
+                    setSigningOut(false);
+                  }
+                }}
+                className="inline-flex items-center gap-1 text-[10px] font-medium px-2 py-1 rounded-md shrink-0 cursor-pointer hover:opacity-85 disabled:opacity-50"
+                style={{
+                  background: 'var(--bg-card)',
+                  color: 'var(--text)',
+                  border: '1px solid var(--border-strong)',
+                }}
+                title={status === 'authenticated' ? 'Sign out of account' : 'Exit keyword space'}
+              >
+                <LogOut size={10} />
+                {status === 'authenticated' ? 'Sign Out' : 'Exit'}
+              </button>
+            ) : (
+              <button
+                type="button"
+                onClick={() => setWorkspaceModalOpen(true)}
+                className="text-[10px] font-semibold px-2.5 py-1 rounded-md shrink-0 cursor-pointer hover:opacity-90"
+                style={{
+                  background: 'var(--text)',
+                  color: 'var(--bg)',
+                }}
+              >
+                Sign In
+              </button>
+            )}
+          </div>
 
           <div className="flex items-center gap-1.5">
             <button
@@ -1249,7 +1284,7 @@ export default function Sidebar() {
             className="font-medium hover:underline cursor-pointer"
             style={{ color: 'var(--text)' }}
           >
-            {isCloudMode ? 'Workspace settings' : 'Access anywhere'}
+            {isCloudMode ? 'Switch space' : 'Quick Sign In'}
           </button>
         </div>
       </aside>
