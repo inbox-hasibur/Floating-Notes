@@ -241,7 +241,7 @@ class FloatingOverlayService : Service() {
                         val dx = (event.rawX - touchX).toInt()
                         val dy = (event.rawY - touchY).toInt()
                         layoutParams.x = (startX + dx).coerceIn(0, maxOf(0, metrics.widthPixels - dpToPx(80)))
-                        layoutParams.y = (startY + dy).coerceIn(0, maxOf(0, metrics.heightPixels - dpToPx(80)))
+                        layoutParams.y = (startY + dy).coerceIn(dpToPx(32), maxOf(dpToPx(32), metrics.heightPixels - dpToPx(80)))
                         updateOverlayLayoutSafe()
                         return true
                     }
@@ -273,7 +273,7 @@ class FloatingOverlayService : Service() {
                         if (abs(dx) > 10 || abs(dy) > 10) moved = true
                         val metrics = resources.displayMetrics
                         layoutParams.x = (startX + dx).coerceIn(0, maxOf(0, metrics.widthPixels - dpToPx(80)))
-                        layoutParams.y = (startY + dy).coerceIn(0, maxOf(0, metrics.heightPixels - dpToPx(50)))
+                        layoutParams.y = (startY + dy).coerceIn(dpToPx(32), maxOf(dpToPx(32), metrics.heightPixels - dpToPx(50)))
                         updateOverlayLayoutSafe()
                         return true
                     }

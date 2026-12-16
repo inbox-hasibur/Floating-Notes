@@ -27,8 +27,7 @@ import androidx.annotation.Keep
 import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.content.ContextCompat
-import androidx.core.view.ViewCompat
-import androidx.core.view.WindowInsetsCompat
+import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsControllerCompat
 
 class MainActivity : AppCompatActivity() {
@@ -90,6 +89,7 @@ class MainActivity : AppCompatActivity() {
     @SuppressLint("SetJavaScriptEnabled")
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        WindowCompat.setDecorFitsSystemWindows(window, true)
         setContentView(R.layout.activity_main)
 
         window.statusBarColor = Color.parseColor("#FAFAFA")
@@ -99,23 +99,11 @@ class MainActivity : AppCompatActivity() {
             isAppearanceLightNavigationBars = true
         }
 
-        val mainRoot = findViewById<View>(R.id.mainRoot)
         mainWebView = findViewById(R.id.mainWebView)
         overlayPermBanner = findViewById(R.id.overlayPermBanner)
         findViewById<TextView>(R.id.btnGrantBanner).setOnClickListener {
             openOverlaySettings()
         }
-
-        ViewCompat.setOnApplyWindowInsetsListener(mainRoot) { view, insets ->
-            val safeInsets = insets.getInsets(
-                WindowInsetsCompat.Type.systemBars() or
-                    WindowInsetsCompat.Type.displayCutout() or
-                    WindowInsetsCompat.Type.ime()
-            )
-            view.setPadding(safeInsets.left, safeInsets.top, safeInsets.right, safeInsets.bottom)
-            WindowInsetsCompat.CONSUMED
-        }
-        ViewCompat.requestApplyInsets(mainRoot)
 
         configureWebView()
         mainWebView.loadUrl(getString(R.string.app_url))
