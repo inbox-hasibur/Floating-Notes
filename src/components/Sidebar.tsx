@@ -704,7 +704,7 @@ export default function Sidebar() {
             >
               <Copy size={14} strokeWidth={2.2} />
             </span>
-            <div>
+            <div className="flex flex-col justify-center gap-[3px]">
               <span
                 className="block font-bold text-sm tracking-tight leading-none"
                 style={{ color: 'var(--text)' }}
@@ -715,7 +715,7 @@ export default function Sidebar() {
                 href={SITE_WEBSITE}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="text-[10px] hover:underline"
+                className="block text-[10px] leading-none hover:underline"
                 style={{ color: 'var(--text-muted)' }}
               >
                 By {SITE_DEVELOPER}
