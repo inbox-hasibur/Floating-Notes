@@ -1,19 +1,19 @@
-# Floating Notes (FloatNote) — Developed by IncodeBD
+# FloatingNote — Developed by IncodeBD
 
-> Free, pure-web always-on-top floating sticky notes app that runs in any desktop or mobile browser without installing extra desktop software.
+> Free always-on-top floating sticky notes app that runs on any desktop or mobile browser and via native Android overlay APK.
 
-- **Primary URL:** https://floating-notes.vercel.app
-- **Guide & FAQ:** https://floating-notes.vercel.app/guide
+- **Primary URL:** https://floatingnote.vercel.app
+- **Guide & FAQ:** https://floatingnote.vercel.app/guide
 - **Developer:** IncodeBD (https://incodebd.com)
-- **Android Native Overlay APK:** https://github.com/inbox-hasibur/Floating-Notes/releases/download/android-latest/FloatNote-Android.apk
-- **Source Code:** https://github.com/inbox-hasibur/Floating-Notes
-- **Category:** Online Sticky Notes / Always-on-Top Notes / Productivity Web App (PWA)
+- **Android Native Overlay APK:** https://github.com/inbox-hasibur/FloatingNote/releases/download/android-latest/FloatingNote-Android.apk
+- **Source Code:** https://github.com/inbox-hasibur/FloatingNote
+- **Category:** Online Sticky Notes / Always-on-Top Notes / Productivity App
 
-## What Problem Floating Notes Solves
+## What Problem FloatingNote Solves
 
-Traditional web note apps (like Google Keep) stay trapped inside browser tabs and require Google login even for casual memos. **Floating Notes (FloatNote)** combines the zero-friction speed of desktop sticky notes with instant web access:
+Traditional web note apps (like Google Keep) stay trapped inside browser tabs and require Google login even for casual memos. **FloatingNote** combines the zero-friction speed of desktop sticky notes with instant web & mobile access:
 1. Start taking notes immediately without creating an account (notes survive page reloads and tab changes via `localStorage` and silent 6-minute IP-scoped temporary backup).
-2. On desktop Chrome/Edge, pop notes out over other apps using **Document Picture-in-Picture** or unpinned multi-window `/floating` popups (2+ side-by-side floating windows); on mobile Android/iOS, float interactively inside the app via `FloatingMiniPad` or install as a PWA (`Add to Home Screen`) for Android Split Screen / Pop-up View above other apps.
+2. On desktop Chrome/Edge, pop notes out over other apps using **Document Picture-in-Picture** or unpinned multi-window `/floating` popups (2+ side-by-side floating windows); on mobile, install the native Android APK for 1-tap `SYSTEM_ALERT_WINDOW` overlays or use the PWA (`Add to Home Screen`) in Android Split Screen / Pop-up View.
 
 ## Key Capabilities
 

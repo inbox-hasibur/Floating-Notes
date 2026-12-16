@@ -1,10 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">FloatNote</string>
-    <string name="app_url">https://floating-notes.vercel.app</string>
-    <string name="overlay_url_base">https://floating-notes.vercel.app/floating</string>
+    <string name="app_name">FloatingNote</string>
+    <string name="app_url">https://floatingnote.vercel.app</string>
+    <string name="overlay_url_base">https://floatingnote.vercel.app/floating</string>
     <string name="permission_title">Allow Floating Window</string>
-    <string name="permission_message">FloatNote needs Android "Display over other apps" permission so your sticky notes can float and stay editable on top of WhatsApp, YouTube, or any app.</string>
+    <string name="permission_message">FloatingNote needs Android "Display over other apps" permission so your sticky notes can float and stay editable on top of WhatsApp, YouTube, or any app.</string>
     <string name="permission_grant">Grant Permission</string>
     <string name="permission_cancel">Not Now</string>
 </resources>

@@ -2,7 +2,7 @@ import type { Metadata } from 'next';
 
 export const metadata: Metadata = {
   title: 'Floating Note Window',
-  description: 'Detached floating note editor window for Floating Notes (FloatNote).',
+  description: 'Detached floating note editor window for FloatingNote.',
   robots: {
     index: false,
     follow: false,

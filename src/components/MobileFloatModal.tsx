@@ -117,7 +117,7 @@ export default function MobileFloatModal({
               </div>
               <p className="text-[11.5px]" style={{ color: 'var(--text-muted)' }}>
                 Grants official Android &ldquo;Display over other apps&rdquo; permission so
-                FloatNote floats as a draggable, editable capsule &amp; card directly over
+                FloatingNote floats as a draggable, editable capsule &amp; card directly over
                 WhatsApp, YouTube, or any app in 1 tap.
               </p>
               <div className="flex items-center gap-2 pt-0.5">
@@ -173,7 +173,7 @@ export default function MobileFloatModal({
             >
               <div className="flex items-center justify-between gap-2">
                 <span className="font-semibold" style={{ color: 'var(--text)' }}>
-                  1. Install FloatNote App (No URL Bar)
+                  1. Install FloatingNote App (No URL Bar)
                 </span>
               </div>
               {canInstall ? (
@@ -184,7 +184,7 @@ export default function MobileFloatModal({
                   style={{ background: 'var(--text)', color: 'var(--bg)' }}
                 >
                   <Download size={14} />
-                  Install FloatNote App (PWA)
+                  Install FloatingNote App (PWA)
                 </button>
               ) : (
                 <p className="text-[11.5px]" style={{ color: 'var(--text-muted)' }}>
@@ -216,7 +216,7 @@ export default function MobileFloatModal({
               </li>
               <li>
                 Open phone <strong style={{ color: 'var(--text)' }}>Recents (|||)</strong> &rarr;
-                tap the <strong style={{ color: 'var(--text)' }}>FloatNote</strong> icon at top
+                tap the <strong style={{ color: 'var(--text)' }}>FloatingNote</strong> icon at top
                 &rarr; choose <strong style={{ color: 'var(--text)' }}>Open in pop-up view</strong>{' '}
                 (or Split screen).
               </li>

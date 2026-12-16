@@ -84,11 +84,11 @@ class MainActivity : AppCompatActivity() {
         super.onCreate(savedInstanceState)
         setContentView(R.layout.activity_main)
 
-        window.statusBarColor = Color.parseColor("#09090B")
-        window.navigationBarColor = Color.parseColor("#09090B")
+        window.statusBarColor = Color.parseColor("#FAFAFA")
+        window.navigationBarColor = Color.parseColor("#FAFAFA")
         WindowInsetsControllerCompat(window, window.decorView).apply {
-            isAppearanceLightStatusBars = false
-            isAppearanceLightNavigationBars = false
+            isAppearanceLightStatusBars = true
+            isAppearanceLightNavigationBars = true
         }
 
         mainWebView = findViewById(R.id.mainWebView)
@@ -139,7 +139,7 @@ class MainActivity : AppCompatActivity() {
         cookieManager.setAcceptCookie(true)
         cookieManager.setAcceptThirdPartyCookies(mainWebView, true)
 
-        mainWebView.setBackgroundColor(Color.parseColor("#09090B"))
+        mainWebView.setBackgroundColor(Color.parseColor("#FAFAFA"))
         mainWebView.settings.apply {
             javaScriptEnabled = true
             domStorageEnabled = true
@@ -159,7 +159,7 @@ class MainActivity : AppCompatActivity() {
             ): Boolean {
                 val uri = request?.url ?: return false
                 val host = uri.host ?: return false
-                if (host == "floating-notes.vercel.app" || host.endsWith(".floating-notes.vercel.app")) {
+                if (host == "floatingnote.vercel.app" || host.endsWith(".floatingnote.vercel.app")) {
                     return false
                 }
                 startActivity(Intent(Intent.ACTION_VIEW, uri))

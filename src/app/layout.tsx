@@ -11,7 +11,6 @@ import {
   SITE_KEYWORDS,
   SITE_NAME,
   SITE_REPO_URL,
-  SITE_SHORT_NAME,
   SITE_TITLE,
   SITE_URL,
   SITE_WEBSITE,
@@ -73,14 +72,14 @@ export const metadata: Metadata = {
   },
   appleWebApp: {
     capable: true,
-    title: 'FloatNote',
-    statusBarStyle: 'black-translucent',
+    title: 'FloatingNote',
+    statusBarStyle: 'default',
   },
   openGraph: {
     title: SITE_TITLE,
     description: SITE_DESCRIPTION,
     url: SITE_URL,
-    siteName: `${SITE_NAME} (${SITE_SHORT_NAME}) — ${SITE_DEVELOPER}`,
+    siteName: `${SITE_NAME} — ${SITE_DEVELOPER}`,
     locale: 'en_US',
     type: 'website',
     images: [
@@ -88,7 +87,7 @@ export const metadata: Metadata = {
         url: '/preview.png',
         width: 2560,
         height: 1600,
-        alt: `${SITE_NAME} (${SITE_SHORT_NAME}) Always-on-Top Online Sticky Notes Preview`,
+        alt: `${SITE_NAME} Always-on-Top Online Sticky Notes Preview`,
       },
     ],
   },
@@ -108,7 +107,7 @@ const structuredData = {
       '@id': `${SITE_URL}/#website`,
       url: SITE_URL,
       name: SITE_NAME,
-      alternateName: [SITE_SHORT_NAME, 'Foating Notes', 'Online Sticky Notes', 'Floating Sticky Notes'],
+      alternateName: ['Floating Notes', 'Foating Notes', 'Online Sticky Notes', 'Floating Sticky Notes'],
       description: SITE_DESCRIPTION,
       publisher: { '@id': `${SITE_URL}/#organization` },
       inLanguage: 'en',
@@ -124,7 +123,7 @@ const structuredData = {
       '@type': 'SoftwareApplication',
       '@id': `${SITE_URL}/#app`,
       name: SITE_NAME,
-      alternateName: [SITE_SHORT_NAME, 'Foating Notes', 'Sticky Notes App', 'Online Sticky Notes'],
+      alternateName: ['Floating Notes', 'Foating Notes', 'Sticky Notes App', 'Online Sticky Notes'],
       url: SITE_URL,
       description: SITE_DESCRIPTION,
       applicationCategory: 'ProductivityApplication',
@@ -156,10 +155,10 @@ const structuredData = {
       mainEntity: [
         {
           '@type': 'Question',
-          name: 'What is Floating Notes (FloatNote)?',
+          name: 'What is FloatingNote?',
           acceptedAnswer: {
             '@type': 'Answer',
-            text: 'Floating Notes (FloatNote), developed by IncodeBD, is a free pure-web online sticky notes and quick notes application that lets you pin editable notes always on top across other apps without installing desktop software.',
+            text: 'FloatingNote, developed by IncodeBD, is a free online sticky notes and quick notes application that lets you pin editable notes always on top across other apps.',
           },
         },
         {
@@ -167,7 +166,7 @@ const structuredData = {
           name: 'How do I keep sticky notes always on top in a browser?',
           acceptedAnswer: {
             '@type': 'Answer',
-            text: 'Click the Float button in Floating Notes on desktop Chrome or Edge to open a single-layer Document Picture-in-Picture window pinned above every app. You can toggle Pin/Unpin or open multiple floating note windows side-by-side.',
+            text: 'Click the Float button in FloatingNote on desktop Chrome or Edge to open a single-layer Document Picture-in-Picture window pinned above every app. You can toggle Pin/Unpin or open multiple floating note windows side-by-side.',
           },
         },
         {
@@ -180,18 +179,18 @@ const structuredData = {
         },
         {
           '@type': 'Question',
-          name: 'Does Floating Notes work on Android and mobile browsers?',
+          name: 'Does FloatingNote work on Android and mobile browsers?',
           acceptedAnswer: {
             '@type': 'Answer',
-            text: 'Yes. Floating Notes is mobile responsive, installs as an editable PWA (supporting Android Pop-up View & Split Screen above other apps), and includes an interactive in-app draggable Floating Mini-Pad.',
+            text: 'Yes. FloatingNote works on mobile browsers as an installable PWA (Android Pop-up View & Split Screen) and includes a companion native Android APK for 1-tap always-on-top overlays.',
           },
         },
         {
           '@type': 'Question',
-          name: 'Who developed Floating Notes?',
+          name: 'Who developed FloatingNote?',
           acceptedAnswer: {
             '@type': 'Answer',
-            text: 'Floating Notes (FloatNote) is developed and maintained by IncodeBD (Hasibur).',
+            text: 'FloatingNote is developed and maintained by IncodeBD (Hasibur).',
           },
         },
       ],

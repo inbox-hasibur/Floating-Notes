@@ -1,7 +1,7 @@
 {
   "id": "/",
-  "name": "Floating Notes — Always-on-Top Sticky Notes",
-  "short_name": "FloatNote",
+  "name": "FloatingNote — Always-on-Top Sticky Notes",
+  "short_name": "FloatingNote",
   "description": "Free online sticky notes and always-on-top floating notes app developed by IncodeBD with Keyword sync, Markdown, LaTeX, and image paste.",
   "categories": ["productivity", "utilities"],
   "start_url": "/",
@@ -9,8 +9,8 @@
   "display": "standalone",
   "display_override": ["window-controls-overlay", "standalone"],
   "orientation": "any",
-  "background_color": "#09090b",
-  "theme_color": "#09090b",
+  "background_color": "#fafafa",
+  "theme_color": "#fafafa",
   "icons": [
     {
       "src": "/icon-192.png",

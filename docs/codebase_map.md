@@ -1,6 +1,6 @@
-# Floating Notes (`FloatNote`) - Codebase Map & Technical Reference
+# FloatingNote - Codebase Map & Technical Reference
 
-This document is the single-file technical reference for **Floating Notes**. Providing this file alone to a developer or AI assistant exposes the full directory layout, module dependencies, client/server logic, storage contracts, data flows, and exact extension points needed to diagnose bugs or implement new features.
+This document is the single-file technical reference for **FloatingNote**. Providing this file alone to a developer or AI assistant exposes the full directory layout, module dependencies, client/server logic, storage contracts, data flows, and exact extension points needed to diagnose bugs or implement new features.
 
 ---
 
@@ -9,26 +9,26 @@ This document is the single-file technical reference for **Floating Notes**. Pro
 ```text
 Floating-Notes/
 ├── .github/workflows/
-│   └── android-apk.yml                        # GitHub Actions CI building signed FloatNote-Android.apk + rolling android-latest release
+│   └── android-apk.yml                        # GitHub Actions CI building signed FloatingNote-Android.apk + rolling android-latest release
 ├── .gitignore                                 # Ignores node_modules/, .next/, out/, build/, android build caches/*.apk, .env*, .vercel
 ├── AGENTS.md                                  # Mandatory post-change docs sync, codebase map update, verification & commit rules
 ├── android/
 │   ├── build.gradle.kts                       # Root Android Gradle plugins (AGP 8.7.2, Kotlin 2.0.21)
 │   ├── gradle.properties                      # AndroidX + official Kotlin code style + Gradle JVM heap config
-│   ├── settings.gradle.kts                    # Google/MavenCentral repositories & :app module include
+│   ├── settings.gradle.kts                    # Root project "FloatingNote", Google/MavenCentral repositories & :app module include
 │   └── app/
 │       ├── build.gradle.kts                   # com.incodebd.floatnote, SDK 26..35, JDK 17, debug/env release signing, ProGuard rules
 │       ├── proguard-rules.pro                 # Preserves @JavascriptInterface MainActivity$FloatNoteBridge methods
 │       └── src/main/
 │           ├── AndroidManifest.xml            # INTERNET, SYSTEM_ALERT_WINDOW, FOREGROUND_SERVICE_SPECIAL_USE, POST_NOTIFICATIONS, MainActivity, FloatingOverlayService
 │           ├── java/com/incodebd/floatnote/
-│           │   ├── MainActivity.kt            # WebView host + AndroidFloatBridge JS interface + file chooser + overlay/notification permission flow
-│           │   └── FloatingOverlayService.kt  # SYSTEM_ALERT_WINDOW foreground overlay service: FIFA capsule <-> resizable card + dynamic IME focus
+│           │   ├── MainActivity.kt            # WebView host (floatingnote.vercel.app) + AndroidFloatBridge JS interface + file chooser + overlay/notification permission flow
+│           │   └── FloatingOverlayService.kt  # SYSTEM_ALERT_WINDOW foreground overlay service: light FIFA capsule <-> resizable card + dynamic IME focus
 │           └── res/
-│               ├── drawable/*.xml             # bg_capsule_pill, bg_overlay_card, ic_float_note, ic_launcher_foreground
+│               ├── drawable/*.xml             # bg_capsule_pill, bg_overlay_card, ic_float_note (black), ic_notification (white), ic_launcher_foreground (white tile)
 │               ├── layout/*.xml               # activity_main.xml (with permission banner), layout_floating_overlay.xml
-│               ├── mipmap-anydpi-v26/*.xml    # Monochrome adaptive launcher icons
-│               └── values/*.xml               # colors.xml (#09090b monochrome), strings.xml, themes.xml
+│               ├── mipmap-anydpi-v26/*.xml    # White-bg black-logo adaptive launcher icons
+│               └── values/*.xml               # colors.xml (#FAFAFA light monochrome), strings.xml (FloatingNote), themes.xml (Light.NoActionBar)
 ├── eslint.config.mjs                          # ESLint 9 flat config using eslint-config-next (core-web-vitals + typescript)
 ├── next.config.ts                             # Default NextConfig placeholder
 ├── package.json                               # Scripts (dev, build, start, lint, test) & deps (Next 16.2.9, React 19.2.4, TipTap, KaTeX, Zustand, NextAuth, Mongoose)
@@ -88,7 +88,7 @@ Floating-Notes/
     │   ├── FontHeadingControls.tsx            # Shared Word-style Normal/H1-H6 heading dropdown & editable px Font Size combobox
     │   ├── MobileFloatModal.tsx               # Mobile PWA install prompt, Clean Pop-up Canvas (/floating) launcher & Android Pop-up View guide
     │   ├── Sidebar.tsx                        # Edge-style named/colored groups, drag-drop sorting, multi-window & PWA install bar
-    │   ├── ThemeProvider.tsx                  # Client next-themes provider (attribute="class", defaultTheme="dark", enableSystem=false)
+    │   ├── ThemeProvider.tsx                  # Client next-themes provider (attribute="class", defaultTheme="light", enableSystem=false)
     │   ├── WorkspaceCoordinator.tsx           # Hydrates Account, Keyword, or background IP guest notes on mount / session changes
     │   └── WorkspaceModal.tsx                 # Monochromatic 3-tab Access modal: Keyword (No Password), Email Login/Register, Google OAuth
     │

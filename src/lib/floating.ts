@@ -132,7 +132,7 @@ export async function openDocumentPiPWindow(
       disallowReturnToOpener: true,
     });
 
-    pipWindow.document.title = 'FloatNote';
+    pipWindow.document.title = 'FloatingNote';
     copyStylesToWindow(pipWindow);
 
     pipWindow.document.body.style.margin = '0';

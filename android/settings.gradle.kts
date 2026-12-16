@@ -20,5 +20,5 @@ dependencyResolutionManagement {
     }
 }
 
-rootProject.name = "FloatNote"
+rootProject.name = "FloatingNote"
 include(":app")

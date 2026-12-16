@@ -159,7 +159,7 @@ class FloatingOverlayService : Service() {
         cookieManager.setAcceptCookie(true)
         cookieManager.setAcceptThirdPartyCookies(overlayWebView, true)
 
-        overlayWebView.setBackgroundColor(Color.parseColor("#09090B"))
+        overlayWebView.setBackgroundColor(Color.parseColor("#FAFAFA"))
         overlayWebView.isFocusable = true
         overlayWebView.isFocusableInTouchMode = true
         overlayWebView.settings.apply {
@@ -179,7 +179,7 @@ class FloatingOverlayService : Service() {
             ): Boolean {
                 val uri = request?.url ?: return false
                 val host = uri.host ?: return false
-                if (host == "floating-notes.vercel.app" || host.endsWith(".floating-notes.vercel.app")) {
+                if (host == "floatingnote.vercel.app" || host.endsWith(".floatingnote.vercel.app")) {
                     return false
                 }
                 startActivity(Intent(Intent.ACTION_VIEW, uri).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
@@ -355,7 +355,7 @@ class FloatingOverlayService : Service() {
 
         btnModeToggle.text = if (isFocusableMode) "Type" else "Pass"
         btnModeToggle.setTextColor(
-            if (isFocusableMode) Color.parseColor("#FAFAFA") else Color.parseColor("#A1A1AA")
+            if (isFocusableMode) Color.parseColor("#09090B") else Color.parseColor("#52525B")
         )
         updateOverlayLayoutSafe()
 
@@ -397,8 +397,8 @@ class FloatingOverlayService : Service() {
         val closeIntent = servicePendingIntent(3, ACTION_CLOSE)
 
         return NotificationCompat.Builder(this, CHANNEL_ID)
-            .setSmallIcon(R.drawable.ic_float_note)
-            .setContentTitle("FloatNote Overlay Active")
+            .setSmallIcon(R.drawable.ic_notification)
+            .setContentTitle("FloatingNote Overlay Active")
             .setContentText("Tap to open workspace or toggle floating capsule")
             .setOngoing(true)
             .setContentIntent(openAppIntent)

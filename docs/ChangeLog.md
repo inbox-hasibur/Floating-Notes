@@ -4,6 +4,9 @@ All notable project changes for **Floating Notes (`FloatNote`)** are documented 
 
 ## Unreleased
 
+### Changed
+- **FloatingNote Rebrand, White-BG Black Logo & Light Default (`site.ts`, `ThemeProvider.tsx`, `Sidebar.tsx`, `public/icon.svg`, `public/manifest.json`, `android/`, `README.md`, `llms.txt`):** Unified product branding strictly to **`FloatingNote`** (removing `(FloatNote)` brackets), migrated canonical URLs across web, SEO/GEO, and Android WebView hosts to `https://floatingnote.vercel.app` + repo URL `https://github.com/inbox-hasibur/FloatingNote`, switched default theme everywhere to **Light Mode** (`defaultTheme="light"`, Light Android `Theme.AppCompat.Light.NoActionBar` & `#FAFAFA` WebViews), regenerated white-background/black-stroke icons (`icon.svg`, `192`, `512`, `maskable`, `apple-touch-icon`, Android launcher), and added dedicated status-bar `ic_notification.xml`.
+
 ### Fixed
 - **Auth & MongoDB Error Diagnostics (`src/lib/db/mongodbClient.ts`, `mongodb.ts`, `auth.ts`, `/api/keyword/session`, `/api/register`, `WorkspaceCoordinator.tsx`, `WorkspaceModal.tsx`):** Added 5s MongoDB `serverSelectionTimeoutMS` and automatic promise cache reset on connection errors, set `secure` cookie flag in production for Keyword sessions, distinguished missing `MONGODB_URI` / Atlas Network Access failures cleanly from bad Email passwords, and surfaced NextAuth OAuth query errors (`?error=OAuthAccountNotLinked`, `OAuthCallback`, `Configuration`) inside `WorkspaceModal.tsx`.
 

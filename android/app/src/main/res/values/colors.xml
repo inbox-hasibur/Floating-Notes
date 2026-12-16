@@ -1,8 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <color name="bg_primary">#09090B</color>
-    <color name="bg_surface">#121215</color>
-    <color name="border_subtle">#27272A</color>
-    <color name="text_primary">#FAFAFA</color>
-    <color name="text_muted">#A1A1AA</color>
+    <color name="bg_primary">#FAFAFA</color>
+    <color name="bg_surface">#F4F4F5</color>
+    <color name="border_subtle">#E4E4E7</color>
+    <color name="text_primary">#09090B</color>
+    <color name="text_muted">#52525B</color>
+    <color name="launcher_bg">#FFFFFF</color>
 </resources>

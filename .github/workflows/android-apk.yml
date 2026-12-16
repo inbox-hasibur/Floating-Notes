@@ -13,7 +13,7 @@ permissions:
 
 jobs:
   build-apk:
-    name: Build Signed FloatNote Android APK
+    name: Build Signed FloatingNote Android APK
     runs-on: ubuntu-latest
 
     steps:
@@ -38,7 +38,7 @@ jobs:
             keytool -genkeypair -v -keystore ~/.android/debug.keystore \
               -storepass android -alias androiddebugkey -keypass android \
               -keyalg RSA -keysize 2048 -validity 10000 \
-              -dname "CN=FloatNote,O=IncodeBD,C=BD"
+              -dname "CN=FloatingNote,O=IncodeBD,C=BD"
           fi
 
       - name: Build Android Release APK
@@ -46,22 +46,22 @@ jobs:
         run: gradle assembleRelease --no-daemon
 
       - name: Prepare distributable APK
-        run: cp android/app/build/outputs/apk/release/app-release.apk FloatNote-Android.apk
+        run: cp android/app/build/outputs/apk/release/app-release.apk FloatingNote-Android.apk
 
       - name: Upload APK artifact
         uses: actions/upload-artifact@v4
         with:
-          name: FloatNote-Android-APK
-          path: FloatNote-Android.apk
+          name: FloatingNote-Android-APK
+          path: FloatingNote-Android.apk
 
       - name: Publish rolling GitHub Release
         if: github.ref == 'refs/heads/main'
         uses: softprops/action-gh-release@v2
         with:
           tag_name: android-latest
-          name: FloatNote Android APK (Latest)
+          name: FloatingNote Android APK (Latest)
           body: |
-            Automated build of the native **FloatNote Android Overlay APK** (`com.incodebd.floatnote`).
+            Automated build of the native **FloatingNote Android Overlay APK** (`com.incodebd.floatnote`).
             Supports `SYSTEM_ALERT_WINDOW` always-on-top editable cards, collapsible FIFA-style capsule bubbles, drag/resize, and full Keyword/Guest/Email sync.
-          files: FloatNote-Android.apk
+          files: FloatingNote-Android.apk
           make_latest: true

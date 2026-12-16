@@ -207,7 +207,7 @@ export default function FloatingPage() {
     const params = new URLSearchParams(window.location.search);
     const id = params.get('noteId');
     noteIdRef.current = id;
-    document.title = `${params.get('title') || 'Note'} - FloatNote`;
+    document.title = `${params.get('title') || 'Note'} - FloatingNote`;
 
     const rafId = requestAnimationFrame(syncFromStorage);
     const poll = setInterval(syncFromStorage, 500);

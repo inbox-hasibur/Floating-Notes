@@ -4,7 +4,6 @@ import {
   SITE_DEVELOPER,
   SITE_NAME,
   SITE_REPO_URL,
-  SITE_SHORT_NAME,
   SITE_URL,
   SITE_WEBSITE,
 } from '@/lib/site';
@@ -14,7 +13,7 @@ export const dynamic = 'force-static';
 export const metadata: Metadata = {
   title: 'Online Sticky Notes & Always-on-Top Notes Guide',
   description:
-    'How to use Floating Notes (FloatNote) by IncodeBD: always-on-top online sticky notes, Pin/Unpin floating windows, Edge-style groups, Markdown, LaTeX math, and Keyword sync without login.',
+    'How to use FloatingNote by IncodeBD: always-on-top online sticky notes, Pin/Unpin floating windows, Android APK overlays, Edge-style groups, Markdown, LaTeX math, and Keyword sync without login.',
   alternates: {
     canonical: '/guide',
   },
@@ -40,7 +39,7 @@ export default function GuidePage() {
               className="inline-flex items-center gap-2 px-3 py-1.5 rounded-lg text-xs font-semibold transition-opacity hover:opacity-90"
               style={{ background: 'var(--text)', color: 'var(--bg)' }}
             >
-              Open Floating Notes App
+              Open FloatingNote App
             </Link>
             <span className="text-xs" style={{ color: 'var(--text-muted)' }}>
               Developed by{' '}
@@ -57,7 +56,7 @@ export default function GuidePage() {
           </div>
 
           <h1 className="text-3xl sm:text-4xl font-bold tracking-tight">
-            Floating Notes ({SITE_SHORT_NAME}) — Online Sticky Notes &amp; Always-on-Top Notes App
+            {SITE_NAME} &mdash; Online Sticky Notes &amp; Always-on-Top Notes App
           </h1>
           <p className="text-sm sm:text-base leading-relaxed" style={{ color: 'var(--text-muted)' }}>
             <strong>{SITE_NAME}</strong>, developed by <strong>{SITE_DEVELOPER}</strong>, is a free
@@ -79,7 +78,7 @@ export default function GuidePage() {
               <thead style={{ background: 'var(--bg-alt)', borderBottom: '1px solid var(--border)' }}>
                 <tr>
                   <th className="p-3 font-semibold">Feature</th>
-                  <th className="p-3 font-semibold">Floating Notes ({SITE_SHORT_NAME})</th>
+                  <th className="p-3 font-semibold">{SITE_NAME}</th>
                   <th className="p-3 font-semibold">Google Keep</th>
                   <th className="p-3 font-semibold">Desktop Sticky Notes</th>
                 </tr>
@@ -175,11 +174,10 @@ export default function GuidePage() {
                 How does Floating Notes stay on top without installing software?
               </dt>
               <dd className="text-xs leading-relaxed" style={{ color: 'var(--text-muted)' }}>
-                On desktop Chrome and Edge, FloatNote uses the browser Document Picture-in-Picture
+                On desktop Chrome and Edge, {SITE_NAME} uses the browser Document Picture-in-Picture
                 API to detach your note into a resizable, editable always-on-top window. On mobile
-                phones, tap Float to install FloatNote as a standalone PWA (with zero URL bar) and
-                open the Clean Pop-up Canvas inside Android Pop-up View or Split Screen above any
-                app, or use the quick In-App Scratchpad inside the editor.
+                phones, {SITE_NAME} works as a standalone PWA Pop-up Canvas or as a companion Android
+                APK using System Alert overlays above any app.
               </dd>
             </div>
             <div
@@ -198,9 +196,9 @@ export default function GuidePage() {
               className="p-4 rounded-xl space-y-1"
               style={{ background: 'var(--bg-card)', border: '1px solid var(--border)' }}
             >
-              <dt className="text-sm font-semibold">Who built Floating Notes?</dt>
+              <dt className="text-sm font-semibold">Who built {SITE_NAME}?</dt>
               <dd className="text-xs leading-relaxed" style={{ color: 'var(--text-muted)' }}>
-                Floating Notes ({SITE_SHORT_NAME}) is developed and maintained by{' '}
+                {SITE_NAME} is developed and maintained by{' '}
                 <strong>{SITE_DEVELOPER}</strong>. Explore the open-source code at{' '}
                 <a
                   href={SITE_REPO_URL}
@@ -209,7 +207,7 @@ export default function GuidePage() {
                   className="underline"
                   style={{ color: 'var(--text)' }}
                 >
-                  github.com/inbox-hasibur/Floating-Notes
+                  github.com/inbox-hasibur/FloatingNote
                 </a>
                 .
               </dd>
@@ -222,7 +220,7 @@ export default function GuidePage() {
           style={{ borderColor: 'var(--border)', color: 'var(--text-muted)' }}
         >
           <span>
-            {SITE_NAME} ({SITE_SHORT_NAME}) &mdash; Developed by{' '}
+            {SITE_NAME} &mdash; Developed by{' '}
             <a
               href={SITE_WEBSITE}
               target="_blank"
@@ -234,7 +232,7 @@ export default function GuidePage() {
             </a>
           </span>
           <Link href="/" className="underline font-medium" style={{ color: 'var(--text)' }}>
-            Launch Floating Notes &rarr;
+            Launch {SITE_NAME} &rarr;
           </Link>
         </footer>
       </article>

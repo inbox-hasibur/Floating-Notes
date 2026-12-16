@@ -396,7 +396,7 @@ export default function Editor() {
             style={{ color: 'var(--text)' }}
           >
             <Menu size={18} />
-            FloatNote
+            FloatingNote
           </button>
           <button
             type="button"

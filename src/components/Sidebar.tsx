@@ -700,7 +700,11 @@ export default function Sidebar() {
           <div className="flex items-center gap-2">
             <span
               className="w-7 h-7 rounded-lg flex items-center justify-center shrink-0"
-              style={{ background: 'var(--text)', color: 'var(--bg)' }}
+              style={{
+                background: '#ffffff',
+                color: '#09090b',
+                border: '1px solid var(--border-strong)',
+              }}
             >
               <Copy size={14} strokeWidth={2.2} />
             </span>
@@ -709,7 +713,7 @@ export default function Sidebar() {
                 className="block font-bold text-sm tracking-tight leading-none"
                 style={{ color: 'var(--text)' }}
               >
-                FloatNote
+                FloatingNote
               </span>
               <a
                 href={SITE_WEBSITE}
@@ -1216,8 +1220,8 @@ export default function Sidebar() {
             className="px-3 py-2 border-t flex items-center justify-between gap-2 text-[11px] shrink-0"
             style={{ background: 'var(--bg-alt)', borderColor: 'var(--border)' }}
           >
-            <span className="truncate" style={{ color: 'var(--text-muted)' }}>
-              Install PWA (Pop-up ready)
+          <span className="truncate" style={{ color: 'var(--text-muted)' }}>
+              Install App (Pop-up ready)
             </span>
             <button
               type="button"

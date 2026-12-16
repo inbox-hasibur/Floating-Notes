@@ -1,10 +1,10 @@
 <div align="center">
-  <img src="public/icon.svg" alt="FloatNote Logo" width="84" height="84" />
-  <h1>Floating Notes (FloatNote)</h1>
+  <img src="public/icon.svg" alt="FloatingNote Logo" width="84" height="84" />
+  <h1>FloatingNote</h1>
   <p><sub>Developed by <a href="https://incodebd.com"><strong>IncodeBD</strong></a></sub></p>
 
   <p>
-    <a href="https://floating-notes.vercel.app"><img src="https://img.shields.io/badge/Live_App-floating--notes.vercel.app-18181B?style=flat-square&logo=vercel" alt="Live App" /></a>
+    <a href="https://floatingnote.vercel.app"><img src="https://img.shields.io/badge/Live_App-floatingnote.vercel.app-18181B?style=flat-square&logo=vercel" alt="Live App" /></a>
     <a href="https://nextjs.org"><img src="https://img.shields.io/badge/Next.js-16%20Turbopack-000000?style=flat-square&logo=next.js" alt="Next.js" /></a>
     <a href="https://react.dev"><img src="https://img.shields.io/badge/React-19-20232A?style=flat-square&logo=react" alt="React 19" /></a>
     <a href="https://www.typescriptlang.org"><img src="https://img.shields.io/badge/TypeScript-5.0-3178C6?style=flat-square&logo=typescript" alt="TypeScript" /></a>
@@ -22,24 +22,24 @@
   </p>
 
   <p>
-    <a href="https://floating-notes.vercel.app">
-      <img src="https://img.shields.io/badge/Launch%20FloatNote-floating--notes.vercel.app-18181B?style=for-the-badge&logo=vercel&logoColor=white" alt="Launch FloatNote Web App" />
+    <a href="https://floatingnote.vercel.app">
+      <img src="https://img.shields.io/badge/Launch%20FloatingNote-floatingnote.vercel.app-18181B?style=for-the-badge&logo=vercel&logoColor=white" alt="Launch FloatingNote Web App" />
     </a>
   </p>
 
   <br />
 
-  <a href="https://floating-notes.vercel.app">
-    <img src="public/preview.png" alt="Floating Notes Web App Interface Preview" width="900" style="border-radius: 12px; box-shadow: 0 12px 40px rgba(0,0,0,0.35);" />
+  <a href="https://floatingnote.vercel.app">
+    <img src="public/preview.png" alt="FloatingNote Web App Interface Preview" width="900" style="border-radius: 12px; box-shadow: 0 12px 40px rgba(0,0,0,0.35);" />
   </a>
 </div>
 
 ---
 
-## Why Floating Notes? (Problem & Solution)
+## Why FloatingNote? (Problem & Solution)
 
 - **The Problem:** Traditional web note apps (like Google Keep) stay trapped inside browser tabs instead of staying visible side-by-side over code editors, lectures, videos, or meetings—and force account login just to jot down a quick temporary memo, risking lost scratch text across reloads.
-- **The Solution:** Inspired by Windows Sticky Notes and pinned live sports score capsules, **FloatNote** keeps everything lightweight and browser-native. Click **Float** once to pop a single-layer Always-on-Top note out over any desktop app via **Document Picture-in-Picture** (or install as a PWA on mobile for Android Pop-up View / in-app `FloatingMiniPad`), start writing instantly without logging in, or connect via a passwordless **Keyword**, **Email**, or **Google**.
+- **The Solution:** Inspired by Windows Sticky Notes and pinned live sports score capsules, **FloatingNote** works seamlessly across desktop and mobile. On desktop, click **Float** to pop a single-layer Always-on-Top note out over any app via **Document Picture-in-Picture**; on mobile Android, install our companion `.apk` for 1-tap `SYSTEM_ALERT_WINDOW` overlays or use the PWA Pop-up View. Write immediately without logging in, or sync via **Keyword**, **Email**, or **Google**.
 
 ---
 
@@ -74,7 +74,7 @@
 
 ## Tech Stack & Key Technologies
 
-| Domain / Layer | Technology | Role in FloatNote |
+| Domain / Layer | Technology | Role in FloatingNote |
 | :--- | :--- | :--- |
 | **Framework & UI** | [Next.js 16](https://nextjs.org/) (`16.2.9` App Router, Turbopack), [React 19](https://react.dev/) | Server routes, `/floating` popup route, and fast client rendering |
 | **Language & Styling** | [TypeScript 5](https://www.typescriptlang.org/) & [Tailwind CSS 4](https://tailwindcss.com/) | Strict type safety and balanced monochromatic Light/Dark tokens (`globals.css`) |
@@ -90,8 +90,8 @@
 
 ```bash
 # 1. Clone the repository
-git clone https://github.com/inbox-hasibur/Floating-Notes.git
-cd Floating-Notes
+git clone https://github.com/inbox-hasibur/FloatingNote.git
+cd FloatingNote
 
 # 2. Install dependencies
 npm install
@@ -110,7 +110,7 @@ Open [http://localhost:3000](http://localhost:3000) in your browser. Guest mode 
 - `MONGODB_URI` — MongoDB connection string (required for persisted Keyword, Account, and MongoDB Temp storage)
 - `NEXTAUTH_SECRET` — Session signing secret (auto-falls back cleanly during local dev if unset)
 - `NEXTAUTH_URL` — Base URL (`http://localhost:3000` locally or production domain)
-- `NEXT_PUBLIC_SITE_URL` — Canonical public URL for SEO, sitemap, OpenGraph & JSON-LD (`https://floating-notes.vercel.app` or custom domain)
+- `NEXT_PUBLIC_SITE_URL` — Canonical public URL for SEO, sitemap, OpenGraph & JSON-LD (`https://floatingnote.vercel.app` or custom domain)
 - `GOOGLE_ID` & `GOOGLE_SECRET` — Optional Google OAuth credentials
 
 ### Verification Commands
@@ -127,7 +127,7 @@ npm run build         # Production Next.js Turbopack build
 ## Privacy, Architecture & Browser Constraints
 
 - **Monochromatic Theme & Privacy Clarity:** Everyday passwordless Keyword notes display clear non-sensitive advisories and remain isolated from Email/Google private workspaces.
-- **Browser Security Origin Strip:** Chrome and Edge enforce a thin anti-phishing origin header (`https://floating-notes.vercel.app`) on external `Document Picture-in-Picture` and popup windows that browser JS/Wasm cannot remove; FloatNote keeps only one clean canvas layer below it to avoid stacked chrome.
+- **Browser Security Origin Strip:** Chrome and Edge enforce a thin anti-phishing origin header (`https://floatingnote.vercel.app`) on external `Document Picture-in-Picture` and popup windows that browser JS/Wasm cannot remove; FloatingNote keeps only one clean canvas layer below it to avoid stacked chrome.
 - **Full Technical Reference:**
   - [`docs/about_project.md`](docs/about_project.md) — Problem statement, architecture decisions, database overview & folder tree
   - [`docs/codebase_map.md`](docs/codebase_map.md) — Dependency matrix, symbol contracts, execution flows & extension guide
@@ -139,6 +139,6 @@ npm run build         # Production Next.js Turbopack build
 ## Developer & Credits
 
 - **Developed By:** [IncodeBD](https://incodebd.com) (Hasibur)
-- **Android Floating Overlay APK:** [Download Latest APK](https://github.com/inbox-hasibur/Floating-Notes/releases/download/android-latest/FloatNote-Android.apk)
-- **Live App:** [floating-notes.vercel.app](https://floating-notes.vercel.app)
-- **Guide & FAQ:** [floating-notes.vercel.app/guide](https://floating-notes.vercel.app/guide)
+- **Android Floating Overlay APK:** [Download Latest APK](https://github.com/inbox-hasibur/FloatingNote/releases/download/android-latest/FloatingNote-Android.apk)
+- **Live App:** [floatingnote.vercel.app](https://floatingnote.vercel.app)
+- **Guide & FAQ:** [floatingnote.vercel.app/guide](https://floatingnote.vercel.app/guide)
