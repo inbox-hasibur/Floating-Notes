@@ -51,7 +51,7 @@ Floating-Notes/
 │   ├── icon.svg                               # Monochrome overlapping Copy/Layers PWA & favicon badge
 │   ├── llms.txt                               # GEO / AI search factual specification (llmstxt.org format)
 │   ├── manifest.json                          # Full WebAPK PWA manifest (PNG+SVG icons, window-controls-overlay, standalone)
-│   ├── preview.png                            # Zoomed 2x Light-Mode UI showcase screenshot (OpenGraph + README.md)
+│   ├── preview.png                            # Rounded 2x Dark-Mode UI showcase screenshot (OpenGraph + README.md)
 │   ├── sw.js                                  # Lightweight PWA service worker for standalone WebAPK installability & shell offline resilience
 │   └── *.svg                                  # Static SVG assets
 │

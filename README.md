@@ -35,7 +35,7 @@
   <br />
 
   <a href="https://floatingnote.vercel.app">
-    <img src="public/preview.png" alt="FloatingNote Light Mode Workspace and Always-on-Top Floating Window Preview" width="900" style="border-radius: 12px; box-shadow: 0 12px 40px rgba(0,0,0,0.18);" />
+    <img src="public/preview.png" alt="FloatingNote Dark Mode Workspace and Always-on-Top Floating Window Preview" width="900" />
   </a>
 </div>
 
