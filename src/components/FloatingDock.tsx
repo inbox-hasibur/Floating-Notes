@@ -8,6 +8,7 @@ import {
   closeFloatingWindow,
   isDocumentPiPSupported,
   isMobileViewport,
+  launchAndroidOverlay,
   openDocumentPiPWindow,
   openPopupWindow,
   subscribeSyncEvents,
@@ -215,6 +216,10 @@ export default function FloatingDock() {
     if (!activeNoteId) return;
     const activeNote = notes.find((n) => n.id === activeNoteId);
     const title = activeNote?.title || 'Note';
+
+    if (launchAndroidOverlay(activeNoteId, title)) {
+      return;
+    }
 
     if (isMobileViewport()) {
       setMobileModalOpen(true);

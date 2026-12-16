@@ -1,8 +1,8 @@
 # Floating Notes (`FloatNote`) - Project Overview, Tech Stack & Architecture
 
-**Live URL:** [https://floating-notes.vercel.app/](https://floating-notes.vercel.app/) | **Developed by:** [IncodeBD](https://github.com/inbox-hasibur)
+**Live URL:** [https://floating-notes.vercel.app/](https://floating-notes.vercel.app/) | **Developed by:** [IncodeBD](https://incodebd.com)
 
-Floating Notes (`FloatNote`) is a responsive, pure-web, local-first note-taking application built with Next.js 16, TipTap, KaTeX, Zustand, NextAuth v4, and MongoDB. Inspired by Windows Sticky Notes and live floating sports score capsules (like FIFA World Cup pinned scores), it keeps any note floating **Always on Top** across apps on desktop and mobile—without installing any `.exe` or native desktop binary—while offering instant reload-resilient temporary guest notes, zero-password **Keyword** spaces, **Email + Password**, and **Google OAuth**.
+Floating Notes (`FloatNote`) is a responsive, cross-platform note-taking application built with Next.js 16, TipTap, KaTeX, Zustand, NextAuth v4, MongoDB, and a native **Android Kotlin Floating Overlay Companion APK** (`android/`). Inspired by Windows Sticky Notes and live floating sports score capsules (like FIFA World Cup pinned scores), it keeps any note floating **Always on Top** across apps on both desktop (Document PiP) and Android mobile (`SYSTEM_ALERT_WINDOW`), while offering instant reload-resilient temporary guest notes, zero-password **Keyword** spaces, **Email + Password**, and **Google OAuth**.
 
 ## 1. Problem Statement & Core Architecture Decisions
 
@@ -11,10 +11,9 @@ Floating Notes (`FloatNote`) is a responsive, pure-web, local-first note-taking 
 - **Accidental Data Loss & Login Friction:** Many note platforms force Google login even for casual memos, while browser-only scratchpads risk losing notes across reloads/tabs.
 - **Desktop vs. Mobile Floating Constraints:** On the open web, Chrome/Edge lock a thin security origin bar on external `Document Picture-in-Picture` windows (anti-phishing protection), while mobile browsers do not expose `Document Picture-in-Picture` or system-level Android overlays (unlike Google Search's pre-installed Google App overlay).
 
-### Why Pure Web + PWA (No Tauri / Electron `.exe`)
-While a native WebView wrapper (such as Rust/Tauri WebView2 or C++ WebView2) could hide `decorations: false` and strip the browser's anti-phishing link bar completely (which pure browser code or even Rust/C++ compiled to WebAssembly cannot do inside Chrome/Edge), the goal of **Floating Notes** is **zero-install universal web access** from any browser link (`https://floating-notes.vercel.app/`):
-1. **Desktop Cross-App Floating, Pin/Unpin & Multi-Window (`Document Picture-in-Picture` + `/floating`):** Default **Float** opens a genuine OS-level always-on-top Document PiP window above all desktop applications (`disallowReturnToOpener: true`, zero redundant mid-header bar—just the browser's single origin strip + clean note canvas with inline title & hover-only pills for `Pin`, `T`, `Copy`). Clicking **Unpin** transitions seamlessly into an unpinned `/floating` popup preserving position/size so the window behaves like a regular OS window; clicking **Pin** in a popup requests 1-click re-pinning back to PiP. Users can also open **2+ floating note windows** simultaneously from `FloatingDock` or any sidebar note card (`ExternalLink`), kept live-synced at 0ms over `BroadcastChannel` + `localStorage`.
-2. **Mobile Floating & Installable PWA (`FloatingMiniPad.tsx` + Pop-up View):** Mobile viewports toggle an interactive draggable and corner-resizable in-app card (`FloatingMiniPad`), and a native `beforeinstallprompt` **Install PWA** control in `Sidebar.tsx` lets Android/iOS users install the standalone app (`manifest.json`) for OS Split Screen or Pop-up View above any app.
+### Why Hybrid Web/PWA (Desktop) + Native Android Overlay APK (Mobile)
+1. **Desktop Cross-App Floating, Pin/Unpin & Multi-Window (`Document Picture-in-Picture` + `/floating`):** Default **Float** opens a genuine OS-level always-on-top Document PiP window above all desktop applications (`disallowReturnToOpener: true`, zero redundant mid-header bar—just the browser's single origin strip + clean note canvas with inline title & hover-only pills for `Pin`, `T`, `Copy`) without requiring any desktop `.exe`. Clicking **Unpin** transitions seamlessly into an unpinned `/floating` popup preserving position/size; clicking **Pin** in a popup requests 1-click re-pinning back to PiP. Users can also open **2+ floating note windows** simultaneously from `FloatingDock` or any sidebar note card (`ExternalLink`), kept live-synced at 0ms over `BroadcastChannel` + `localStorage`.
+2. **Mobile True Cross-App Floating (`android/` APK + PWA Fallback):** Because Android Chrome/Safari sandboxes block mobile web pages from floating editable overlays over other apps in 1 tap, FloatNote ships a dedicated lightweight **Android APK (`android/`)** built with Kotlin + `WebView` + `WindowManager` (`SYSTEM_ALERT_WINDOW` + `foregroundServiceType="specialUse"`). Tapping **Float** inside the Android app calls `AndroidFloatBridge.openFloatingNote()` to spawn a draggable, corner-resizable, collapsible FIFA-score monochrome capsule & editable note card above WhatsApp, YouTube, or any app (with automatic keyboard IME focus vs. outside-touch pass-through). Browser visitors can still download the APK (`SITE_APK_DOWNLOAD_URL`) or use the WebAPK PWA **Clean Pop-up Canvas** (`/floating?mobile=1`).
 3. **Installable PWA (`window-controls-overlay`):** `public/manifest.json` declares `"display_override": ["window-controls-overlay", "standalone"]` and `public/icon.svg`, enabling desktop Chrome/Edge app-mode installation without an address bar and Android split-screen/pop-up view support.
 4. **Seamless Guest Temporary Notes + 3 Access Options (`WorkspaceModal.tsx`):**
    - **Guest / Temporary Default:** Just click **New Note** and write immediately; notes persist across reloads and tabs via `localStorage` + silent IP-scoped background sync (`/api/temp/notes`, 6-minute TTL retention).
@@ -34,7 +33,7 @@ While a native WebView wrapper (such as Rust/Tauri WebView2 or C++ WebView2) cou
 | **Client State & Sync** | Zustand `^5.0.14` (`persist` with `partialize`), 0ms in-memory + 800ms debounced cloud sync | Key `floating-notes-storage` persisted locally; background IP temp sync when unauthenticated |
 | **Authentication** | NextAuth.js `^4.24.14`, `@auth/mongodb-adapter` `^3.11.2`, `bcryptjs` `^3.0.3` | JWT sessions (`CredentialsProvider` + `GoogleProvider`) + HttpOnly Keyword cookie |
 | **Database** | MongoDB (`mongodb` `^6.10.0`, `mongoose` `^9.7.2`) + `temp-server.ts` memory fallback | Unified `Note` schema supporting `'user'`, `'keyword'`, and `'temp'` (TTL index) |
-| **Testing & QA** | Node `node --test` (`src/lib/core.test.ts`), ESLint 9, TypeScript `tsc`, Turbopack `next build` | Unit tests for keyword, markdown/math/exporter, temp IP store, mapper, and Zustand store |
+| **Android Floating App** | Kotlin, Android SDK 35 (`minSdk 26`), `SYSTEM_ALERT_WINDOW`, GitHub Actions CI | Companion overlay APK (`android/`) with draggable capsule bubble, corner resize, dynamic IME focus & `AndroidFloatBridge` |
 
 ## 3. System Architecture
 
@@ -96,6 +95,21 @@ Floating-Notes/
 ├── package-lock.json
 ├── postcss.config.mjs
 ├── tsconfig.json
+├── .github/workflows/
+│   └── android-apk.yml
+├── android/
+│   ├── build.gradle.kts
+│   ├── settings.gradle.kts
+│   ├── gradle.properties
+│   └── app/
+│       ├── build.gradle.kts
+│       ├── proguard-rules.pro
+│       └── src/main/
+│           ├── AndroidManifest.xml
+│           ├── java/com/incodebd/floatnote/
+│           │   ├── MainActivity.kt
+│           │   └── FloatingOverlayService.kt
+│           └── res/ (drawables, layouts, mipmap, values)
 ├── docs/
 │   ├── about_project.md
 │   ├── backlog.md

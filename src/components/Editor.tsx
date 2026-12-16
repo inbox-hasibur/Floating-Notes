@@ -2,7 +2,7 @@
 
 import Link from 'next/link';
 import { useEffect, useRef, useState } from 'react';
-import { SITE_DEVELOPER, SITE_GITHUB_PROFILE } from '@/lib/site';
+import { SITE_DEVELOPER, SITE_WEBSITE } from '@/lib/site';
 import { useEditor, EditorContent, type Editor as TipTapEditor } from '@tiptap/react';
 import { useNoteStore } from '@/store/useNoteStore';
 import { NOTE_COLORS, getNoteAccentHex } from '@/lib/noteColors';
@@ -501,7 +501,7 @@ export default function Editor() {
               <span>
                 Developed by{' '}
                 <a
-                  href={SITE_GITHUB_PROFILE}
+                  href={SITE_WEBSITE}
                   target="_blank"
                   rel="noopener noreferrer"
                   className="font-medium hover:underline"
@@ -910,7 +910,19 @@ export default function Editor() {
         <span>
           {wordCount} word{wordCount !== 1 ? 's' : ''} · {charCount} chars · Paste image / $LaTeX$ / .md supported
         </span>
-        <span>Updated {new Date(activeNote.updatedAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</span>
+        <span>
+          Updated {new Date(activeNote.updatedAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
+          {' · '}
+          <a
+            href={SITE_WEBSITE}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="hover:underline"
+            style={{ color: 'var(--text-muted)' }}
+          >
+            {SITE_DEVELOPER}
+          </a>
+        </span>
       </footer>
     </main>
   );

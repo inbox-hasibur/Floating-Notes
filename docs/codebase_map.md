@@ -9,8 +9,27 @@ This document is the single-file technical reference for **Floating Notes**. Pro
 ```text
 Floating-Notes/
 ├── .env.example                               # Template for MONGODB_URI, NEXTAUTH_SECRET, NEXTAUTH_URL, GOOGLE_ID, GOOGLE_SECRET
-├── .gitignore                                 # Ignores node_modules/, .next/, out/, build/, .env* (except !.env.example), .vercel
+├── .github/workflows/
+│   └── android-apk.yml                        # GitHub Actions CI building signed FloatNote-Android.apk + rolling android-latest release
+├── .gitignore                                 # Ignores node_modules/, .next/, out/, build/, android build caches/*.apk, .env* (except !.env.example), .vercel
 ├── AGENTS.md                                  # Mandatory post-change docs sync, codebase map update, verification & commit rules
+├── android/
+│   ├── build.gradle.kts                       # Root Android Gradle plugins (AGP 8.7.2, Kotlin 2.0.21)
+│   ├── gradle.properties                      # AndroidX + official Kotlin code style + Gradle JVM heap config
+│   ├── settings.gradle.kts                    # Google/MavenCentral repositories & :app module include
+│   └── app/
+│       ├── build.gradle.kts                   # com.incodebd.floatnote, SDK 26..35, JDK 17, debug/env release signing, ProGuard rules
+│       ├── proguard-rules.pro                 # Preserves @JavascriptInterface MainActivity$FloatNoteBridge methods
+│       └── src/main/
+│           ├── AndroidManifest.xml            # INTERNET, SYSTEM_ALERT_WINDOW, FOREGROUND_SERVICE_SPECIAL_USE, POST_NOTIFICATIONS, MainActivity, FloatingOverlayService
+│           ├── java/com/incodebd/floatnote/
+│           │   ├── MainActivity.kt            # WebView host + AndroidFloatBridge JS interface + file chooser + overlay/notification permission flow
+│           │   └── FloatingOverlayService.kt  # SYSTEM_ALERT_WINDOW foreground overlay service: FIFA capsule <-> resizable card + dynamic IME focus
+│           └── res/
+│               ├── drawable/*.xml             # bg_capsule_pill, bg_overlay_card, ic_float_note, ic_launcher_foreground
+│               ├── layout/*.xml               # activity_main.xml (with permission banner), layout_floating_overlay.xml
+│               ├── mipmap-anydpi-v26/*.xml    # Monochrome adaptive launcher icons
+│               └── values/*.xml               # colors.xml (#09090b monochrome), strings.xml, themes.xml
 ├── eslint.config.mjs                          # ESLint 9 flat config using eslint-config-next (core-web-vitals + typescript)
 ├── next.config.ts                             # Default NextConfig placeholder
 ├── package.json                               # Scripts (dev, build, start, lint, test) & deps (Next 16.2.9, React 19.2.4, TipTap, KaTeX, Zustand, NextAuth, Mongoose)
@@ -233,7 +252,7 @@ flowchart TD
 | `src/components/Sidebar.tsx` | `useNoteStore`, `exporter`, `floating`, `markdownHelper`, `noteColors`, `pwa`, `workspaceActions` | `next-auth/react`, `next-themes`, `File.text()` | `src/app/page.tsx` |
 | `src/components/Editor.tsx` | `useNoteStore`, `noteColors`, `exporter`, `imageHelper`, `markdownHelper`, `editorExtensions`, `floating`, `workspaceActions`, `FloatingDock`, `FontHeadingControls` | `@tiptap/react`, `navigator.clipboard`, `document.hasFocus()` | `src/app/page.tsx` |
 | `src/components/FloatingDock.tsx` | `useNoteStore`, `floating`, `FloatingPiPContent`, `MobileFloatModal` | `react-dom` (`createPortal`), `useSyncExternalStore`, `BroadcastChannel` | `src/components/Editor.tsx` |
-| `src/components/MobileFloatModal.tsx` | `pwa` | `react-dom` (`createPortal`), `next/navigation`, `usePwaStatus`, `promptPwaInstall` | `FloatingDock.tsx` |
+| `src/components/MobileFloatModal.tsx` | `pwa`, `site` | `react-dom` (`createPortal`), `next/navigation`, `usePwaStatus`, `promptPwaInstall` | `FloatingDock.tsx` |
 | `src/lib/pwa.ts` | None | `navigator.serviceWorker`, `beforeinstallprompt`, `matchMedia` | `Sidebar.tsx`, `MobileFloatModal.tsx` |
 | `src/components/FloatingPiPContent.tsx` | `useNoteStore`, `editorExtensions`, `exporter`, `imageHelper`, `noteColors`, `workspaceActions`, `FloatingToolbar` | `@tiptap/react`, `pipWindow.document.hasFocus()` | `FloatingDock.tsx` |
 | `src/components/FloatingMiniPad.tsx` | `useNoteStore`, `editorExtensions`, `exporter`, `imageHelper`, `noteColors`, `workspaceActions`, `FloatingToolbar` | `@tiptap/react`, `PointerEvent` drag/resize | `src/app/page.tsx` |
@@ -297,7 +316,8 @@ flowchart TD
 - **Pin / Unpin Handoff (`PiP` <-> `/floating`):** `FloatingPiPContent.tsx` renders an inline `Pin` pill beside `T` and `Copy`; clicking **Unpin** captures PiP bounds (`innerWidth`, `innerHeight`, `screenX`, `screenY`), opens `/floating?noteId=...` as an unpinned OS popup window (no focus-stealing interval), and closes PiP. Inside `/floating/page.tsx`, clicking `Pin` emits `'request-repin'` over `BroadcastChannel`, triggering **"Pin on top"** promotion in `FloatingDock.tsx` which also broadcasts `'close-popup'` once promoted.
 - **2+ Floating Windows & Zero-Loop Sync:** Desktop users can keep Document PiP open alongside multiple `/floating?noteId=...` windows (launched via `FloatingDock` or `Sidebar.tsx` card hover `ExternalLink` button). `workspaceActions.ts` (`updateAndSyncNote`) and `/floating/page.tsx` broadcast `'note-updated'` over `'floatnote-sync'`, while `Editor.tsx` (`applyIncoming`) updates any `noteId` in `useNoteStore` immediately and scopes DOM editor replacement via `document.hasFocus()` + `{ emitUpdate: false }`.
 - **No Redundant Mid Header Layer:** `FloatingPiPContent.tsx` and `/floating/page.tsx` omit any secondary `34px` header strip (`⋮⋮`, border line, duplicate `X`). The editable title (`● Title`) and hover-only action pills (`< >`, `Pin`, `T`, `Copy`) sit inside the top of the note canvas directly below the browser's single top origin strip, with `FloatingToolbar` collapsed by default until `T` is toggled.
-- **Unified Mobile & Standalone Pop-up Flow (`MobileFloatModal.tsx`, `src/lib/pwa.ts`, `FloatingMiniPad.tsx`, `/floating/page.tsx`):** Tapping `Float` on mobile opens `MobileFloatModal` with `promptPwaInstall()`, platform-aware Home Screen install steps, `Open Clean Pop-up Canvas` (`/floating?noteId=...&mobile=1`, which adds `← Notes` back nav with synchronous cloud-save flush and immediate RAF storage hydration), and an optional in-app `FloatingMiniPad` scratchpad. `src/lib/pwa.ts` registers `public/sw.js` and captures `beforeinstallprompt` globally across `Sidebar.tsx` and `MobileFloatModal.tsx`.
+- **Android Native Bridge & Overlay Mode (`src/lib/floating.ts`, `FloatingDock.tsx`, `/floating/page.tsx`, `android/`):** `MainActivity.kt` exposes `window.AndroidFloatBridge` (`openFloatingNote`, `closeFloatingNote`, `hasOverlayPermission`, `requestOverlayPermission`). When detected, `FloatingDock.tsx` bypasses the PWA sheet and immediately triggers Android's `SYSTEM_ALERT_WINDOW` permission flow or starts `FloatingOverlayService.kt` (`FOREGROUND_SERVICE_SPECIAL_USE`). The service renders `/floating?noteId=...&android=1` (with an inline note-switcher `<select>` and `+ New` action) inside a draggable, bottom-right corner-resizable monochrome WebView card that automatically swaps `FLAG_NOT_FOCUSABLE` on outside touches (`MotionEvent.ACTION_OUTSIDE`) and collapses into a draggable monochrome FIFA-style capsule bubble (`capsulePill`).
+- **Unified Mobile & Standalone Pop-up Flow (`MobileFloatModal.tsx`, `src/lib/pwa.ts`, `FloatingMiniPad.tsx`, `/floating/page.tsx`):** Tapping `Float` in mobile browsers opens `MobileFloatModal` with a **Download Android APK** card (`SITE_APK_DOWNLOAD_URL` / `SITE_RELEASES_URL`), `promptPwaInstall()`, platform-aware Home Screen install steps, `Open Clean Pop-up Canvas` (`/floating?noteId=...&mobile=1`, which adds `← Notes` back nav with synchronous cloud-save flush and immediate RAF storage hydration), and an optional in-app `FloatingMiniPad` scratchpad. `src/lib/pwa.ts` registers `public/sw.js` and captures `beforeinstallprompt` globally across `Sidebar.tsx` and `MobileFloatModal.tsx`.
 
 ### 5.5 Auth & Keyword APIs (`auth.ts`, `/api/keyword/*`, `/api/notes`, `/api/register`)
 - **`src/lib/auth.ts`:** `resolveAuthSecret()` returns `NEXTAUTH_SECRET` / `AUTH_SECRET` or an ephemeral CSPRNG secret when unset locally so `/api/auth/*` and `/api/notes` return clean `200`/`401` instead of `500`.
@@ -309,12 +329,14 @@ flowchart TD
 ### 6.1 Desktop & Mobile Floating Matrix
 ```text
 Click "Float" in Editor (FloatingDock.tsx)
+  ├─> Android Native App (window.AndroidFloatBridge):
+  │     Checks Settings.canDrawOverlays -> launches FloatingOverlayService over any Android app (/floating?android=1)
   ├─> Desktop Chromium (documentPictureInPicture):
   │     Opens OS Always-on-Top PiP -> Single-layer FloatingPiPContent (0ms Zustand sync)
   ├─> Desktop Non-PiP (Firefox / older browsers):
   │     Opens /floating popup -> BroadcastChannel + localStorage sync
-  └─> Mobile / Popup Blocked:
-        Opens MobileFloatModal -> 1-tap WebAPK PWA install + Clean Pop-up Canvas (/floating?noteId=...&mobile=1) for Android Pop-up View / Split Screen (or optional in-app MiniPad)
+  └─> Mobile Web / Popup Blocked:
+        Opens MobileFloatModal -> Download Android APK (.apk) OR WebAPK PWA + Clean Pop-up Canvas (/floating?noteId=...&mobile=1)
 ```
 
 ---
@@ -323,7 +345,7 @@ Click "Float" in Editor (FloatingDock.tsx)
 
 ### 7.1 Browser Platform Limits (Documented Architectural Facts)
 - **Chromium Origin Strip on Document PiP (and Wasm Reality):** Chrome and Edge enforce an OS-level origin strip (`https://floating-notes.vercel.app`) on external `documentPictureInPicture` windows and popups for anti-phishing protection; browser JavaScript or WebAssembly (even compiled from Rust, C++, or C) executes inside the browser sandbox and cannot hide, shrink, or restyle that browser frame. Only an optional external native OS shell (e.g., a lightweight **Rust/Tauri WebView2** or **C++ WebView2** companion wrapper rendering `https://floating-notes.vercel.app`) can turn off OS window decorations (`decorations: false`) completely.
-- **Mobile Cross-App Floating Constraint:** Mobile browsers (Chrome Android, Samsung Internet, Safari iOS) do not implement `Document Picture-in-Picture`, and Android `<video>` PiP is strictly read-only. Web/PWA mitigates this via WebAPK (`public/manifest.json` + PNG icons + `public/sw.js` + `Clean Pop-up Canvas`) opened in Android **Pop-up view** or **Split screen** from Recents. Single-tap Messenger-style floating bubbles without OS Recents require a native Android APK wrapper using `SYSTEM_ALERT_WINDOW`.
+- **Mobile Cross-App Floating Constraint:** Mobile browsers (Chrome Android, Samsung Internet, Safari iOS) do not implement `Document Picture-in-Picture`, and Android `<video>` PiP is strictly read-only. For full 1-tap floating cards and collapsible bubbles on top of any Android app with live typing, use the companion **Android APK (`android/`)** using official `SYSTEM_ALERT_WINDOW`; for zero-install browser use, install the WebAPK and launch `/floating?mobile=1` in Android **Pop-up view**.
 - **PWA Desktop App Mode:** Installing via Chrome/Edge ("Install page as app") launches the main app using `window-controls-overlay` / `standalone` without the main browser address bar.
 
 ### 7.2 Where to Implement Future Changes

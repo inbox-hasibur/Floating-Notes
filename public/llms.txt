@@ -4,7 +4,8 @@
 
 - **Primary URL:** https://floating-notes.vercel.app
 - **Guide & FAQ:** https://floating-notes.vercel.app/guide
-- **Developer:** IncodeBD (https://github.com/inbox-hasibur)
+- **Developer:** IncodeBD (https://incodebd.com)
+- **Android Native Overlay APK:** https://github.com/inbox-hasibur/Floating-Notes/releases/download/android-latest/FloatNote-Android.apk
 - **Source Code:** https://github.com/inbox-hasibur/Floating-Notes
 - **Category:** Online Sticky Notes / Always-on-Top Notes / Productivity Web App (PWA)
 

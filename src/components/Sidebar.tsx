@@ -45,6 +45,7 @@ import {
 } from 'lucide-react';
 
 import { promptPwaInstall, usePwaStatus } from '@/lib/pwa';
+import { SITE_DEVELOPER, SITE_WEBSITE } from '@/lib/site';
 
 function formatRelativeTime(ts: number): string {
   const diffSec = Math.max(0, Math.floor((Date.now() - ts) / 1000));
@@ -710,9 +711,15 @@ export default function Sidebar() {
               >
                 FloatNote
               </span>
-              <span className="text-[10px]" style={{ color: 'var(--text-muted)' }}>
-                By IncodeBD
-              </span>
+              <a
+                href={SITE_WEBSITE}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="text-[10px] hover:underline"
+                style={{ color: 'var(--text-muted)' }}
+              >
+                By {SITE_DEVELOPER}
+              </a>
             </div>
           </div>
 

@@ -14,6 +14,7 @@ import {
   SITE_SHORT_NAME,
   SITE_TITLE,
   SITE_URL,
+  SITE_WEBSITE,
 } from '@/lib/site';
 
 const geistSans = Geist({
@@ -42,7 +43,7 @@ export const metadata: Metadata = {
   description: SITE_DESCRIPTION,
   keywords: SITE_KEYWORDS,
   applicationName: SITE_NAME,
-  authors: [{ name: SITE_DEVELOPER, url: SITE_GITHUB_PROFILE }],
+  authors: [{ name: SITE_DEVELOPER, url: SITE_WEBSITE }],
   creator: SITE_DEVELOPER,
   publisher: SITE_DEVELOPER,
   category: 'productivity',
@@ -116,8 +117,8 @@ const structuredData = {
       '@type': 'Organization',
       '@id': `${SITE_URL}/#organization`,
       name: SITE_DEVELOPER,
-      url: SITE_GITHUB_PROFILE,
-      sameAs: [SITE_GITHUB_PROFILE, SITE_REPO_URL],
+      url: SITE_WEBSITE,
+      sameAs: [SITE_WEBSITE, SITE_GITHUB_PROFILE, SITE_REPO_URL],
     },
     {
       '@type': 'SoftwareApplication',

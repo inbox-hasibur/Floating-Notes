@@ -44,6 +44,27 @@ export function isDocumentPiPSupported(): boolean {
   );
 }
 
+export interface AndroidFloatBridgeApi {
+  openFloatingNote?: (noteId: string, title: string) => void;
+  closeFloatingNote?: () => void;
+  hasOverlayPermission?: () => boolean;
+  requestOverlayPermission?: () => void;
+}
+
+export function getAndroidBridge(): AndroidFloatBridgeApi | null {
+  if (typeof window === 'undefined') return null;
+  const bridge = (window as unknown as { AndroidFloatBridge?: AndroidFloatBridgeApi })
+    .AndroidFloatBridge;
+  return bridge && typeof bridge.openFloatingNote === 'function' ? bridge : null;
+}
+
+export function launchAndroidOverlay(noteId: string, title: string): boolean {
+  const bridge = getAndroidBridge();
+  if (!bridge?.openFloatingNote) return false;
+  bridge.openFloatingNote(noteId, title);
+  return true;
+}
+
 export function isMobileViewport(): boolean {
   if (typeof window === 'undefined') return false;
   return (

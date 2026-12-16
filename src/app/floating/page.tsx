@@ -11,22 +11,27 @@ import {
 } from '@/lib/editorExtensions';
 import { htmlToMarkdown } from '@/lib/exporter';
 import { fileToCompressedDataUrl } from '@/lib/imageHelper';
-import { updateCloudNote } from '@/lib/migrate';
+import { createCloudNote, updateCloudNote } from '@/lib/migrate';
 import { getNoteAccentHex } from '@/lib/noteColors';
 import FloatingToolbar from '@/components/FloatingToolbar';
-import { ArrowLeft, Pin, Type, Copy, Check } from 'lucide-react';
+import { ArrowLeft, Pin, Plus, Type, Copy, Check } from 'lucide-react';
 
 interface StoredNoteItem {
   id: string;
   title?: string;
   content?: string;
+  tags?: string[];
   color?: string;
+  group?: string;
+  sortOrder?: number;
+  isPinned?: boolean;
   updatedAt?: number;
 }
 
 interface StoredWorkspace {
   state?: {
     notes?: StoredNoteItem[];
+    activeNoteId?: string | null;
     workspaceMode?: 'local' | 'keyword' | 'account';
     activeKeyword?: string;
   };
@@ -44,21 +49,31 @@ function readStoredWorkspace(): StoredWorkspace | null {
 export default function FloatingPage() {
   const router = useRouter();
   const noteIdRef = useRef<string | null>(null);
+  const lastOptionsKeyRef = useRef('');
   const debounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const pendingCloudSyncRef = useRef<(() => Promise<unknown>) | null>(null);
   const editorRef = useRef<TipTapEditor | null>(null);
   const imageInputRef = useRef<HTMLInputElement>(null);
 
+  const isAndroidOverlay = useSyncExternalStore(
+    () => () => {},
+    () => new URLSearchParams(window.location.search).get('android') === '1',
+    () => false
+  );
+
   const isEmbeddedNav = useSyncExternalStore(
     () => () => {},
     () =>
-      !window.opener ||
-      new URLSearchParams(window.location.search).get('mobile') === '1',
+      !isAndroidOverlay &&
+      (!window.opener ||
+        new URLSearchParams(window.location.search).get('mobile') === '1'),
     () => false
   );
 
   const [noteTitle, setNoteTitle] = useState('Note');
   const [noteColor, setNoteColor] = useState('default');
+  const [noteOptions, setNoteOptions] = useState<Array<{ id: string; title: string }>>([]);
+  const [currentIdState, setCurrentIdState] = useState('');
   const [pinHint, setPinHint] = useState(false);
   const [showToolbar, setShowToolbar] = useState(false);
   const [copied, setCopied] = useState(false);
@@ -139,10 +154,26 @@ export default function FloatingPage() {
   }, [editor]);
 
   const syncFromStorage = useCallback(() => {
-    const id = noteIdRef.current;
-    if (!id || !editor) return;
     const parsed = readStoredWorkspace();
-    const note = parsed?.state?.notes?.find((n) => n.id === id);
+    const list = parsed?.state?.notes || [];
+    const optionsKey = list.map((n) => `${n.id}:${n.title || 'Untitled'}`).join('|');
+    if (optionsKey !== lastOptionsKeyRef.current) {
+      lastOptionsKeyRef.current = optionsKey;
+      setNoteOptions(list.map((n) => ({ id: n.id, title: n.title || 'Untitled' })));
+    }
+
+    let id = noteIdRef.current;
+    if (!id || !list.some((n) => n.id === id)) {
+      const fallback = parsed?.state?.activeNoteId || list[0]?.id || '';
+      if (fallback) {
+        id = fallback;
+        noteIdRef.current = fallback;
+      }
+    }
+    if (!id || !editor) return;
+
+    setCurrentIdState((prev) => (prev === id ? prev : id));
+    const note = list.find((n) => n.id === id);
     if (!note) return;
 
     if (note.title) setNoteTitle(note.title);
@@ -242,6 +273,99 @@ export default function FloatingPage() {
     } catch {}
   };
 
+  const handleSwitchNote = (nextId: string) => {
+    if (!nextId || nextId === noteIdRef.current) return;
+    const parsed = readStoredWorkspace();
+    const nextNote = parsed?.state?.notes?.find((n) => n.id === nextId);
+    if (!nextNote) return;
+
+    noteIdRef.current = nextId;
+    setCurrentIdState(nextId);
+    setNoteTitle(nextNote.title || 'Untitled');
+    setNoteColor(nextNote.color || 'default');
+    if (editor) {
+      editor.commands.setContent(nextNote.content || '', { emitUpdate: false });
+    }
+    try {
+      if (parsed?.state) {
+        parsed.state.activeNoteId = nextId;
+        localStorage.setItem('floating-notes-storage', JSON.stringify(parsed));
+      }
+    } catch {}
+    broadcastSyncEvent({ type: 'note-switched', noteId: nextId });
+  };
+
+  const handleCreateQuickNote = async () => {
+    const now = Date.now();
+    const parsed = readStoredWorkspace() || { state: { notes: [], workspaceMode: 'local' } };
+    const state = parsed.state || { notes: [], workspaceMode: 'local' };
+    const localNote: StoredNoteItem = {
+      id: `local-${now}-${Math.random().toString(36).slice(2, 6)}`,
+      title: 'Untitled',
+      content: '',
+      tags: [],
+      color: 'default',
+      group: '',
+      sortOrder: 0,
+      isPinned: false,
+      updatedAt: now,
+    };
+
+    const existing = state.notes || [];
+    state.notes = [localNote, ...existing];
+    state.activeNoteId = localNote.id;
+    parsed.state = state;
+    try {
+      localStorage.setItem('floating-notes-storage', JSON.stringify(parsed));
+    } catch {}
+
+    noteIdRef.current = localNote.id;
+    setCurrentIdState(localNote.id);
+    setNoteTitle('Untitled');
+    setNoteColor('default');
+    setNoteOptions(state.notes.map((n) => ({ id: n.id, title: n.title || 'Untitled' })));
+    editor?.commands.setContent('', { emitUpdate: true });
+    editor?.commands.focus();
+
+    const targetMode =
+      state.workspaceMode === 'account'
+        ? 'account'
+        : state.workspaceMode === 'keyword'
+          ? 'keyword'
+          : 'temp';
+    const created = await createCloudNote(
+      {
+        title: 'Untitled',
+        content: '',
+        tags: [],
+        color: 'default',
+        group: '',
+        sortOrder: 0,
+        isPinned: false,
+      },
+      targetMode,
+      state.activeKeyword
+    );
+    if (created) {
+      try {
+        const latest = readStoredWorkspace();
+        if (latest?.state?.notes) {
+          latest.state.notes = latest.state.notes.map((n) =>
+            n.id === localNote.id ? { ...n, id: created.id } : n
+          );
+          if (latest.state.activeNoteId === localNote.id) {
+            latest.state.activeNoteId = created.id;
+          }
+          localStorage.setItem('floating-notes-storage', JSON.stringify(latest));
+        }
+      } catch {}
+      if (noteIdRef.current === localNote.id) {
+        noteIdRef.current = created.id;
+        setCurrentIdState(created.id);
+      }
+    }
+  };
+
   const handleBackToWorkspace = async () => {
     if (debounceRef.current) {
       clearTimeout(debounceRef.current);
@@ -317,12 +441,49 @@ export default function FloatingPage() {
 
           <div
             className={`flex items-center gap-0.5 shrink-0 transition-opacity duration-150 ${
-              isEmbeddedNav || showToolbar || copied || pinHint
+              isAndroidOverlay || isEmbeddedNav || showToolbar || copied || pinHint
                 ? 'opacity-100'
                 : 'opacity-40 group-hover:opacity-100'
             }`}
           >
-            {!isEmbeddedNav && (
+            {(isAndroidOverlay || isEmbeddedNav) && (
+              <>
+                {noteOptions.length > 1 && (
+                  <select
+                    value={currentIdState}
+                    onChange={(e) => handleSwitchNote(e.target.value)}
+                    aria-label="Switch active note"
+                    className="max-w-[92px] px-1.5 py-0.5 rounded text-[11px] font-medium outline-none cursor-pointer truncate"
+                    style={{
+                      background: 'var(--bg-alt)',
+                      color: 'var(--text)',
+                      border: '1px solid var(--border)',
+                    }}
+                  >
+                    {noteOptions.map((item) => (
+                      <option
+                        key={item.id}
+                        value={item.id}
+                        style={{ background: 'var(--bg-card)', color: 'var(--text)' }}
+                      >
+                        {item.title}
+                      </option>
+                    ))}
+                  </select>
+                )}
+                <button
+                  type="button"
+                  onClick={() => void handleCreateQuickNote()}
+                  className="p-1 rounded cursor-pointer"
+                  style={{ color: 'var(--text-muted)' }}
+                  title="New note"
+                  aria-label="Create new note"
+                >
+                  <Plus size={12} />
+                </button>
+              </>
+            )}
+            {!isAndroidOverlay && !isEmbeddedNav && (
               <button
                 type="button"
                 onClick={handleRequestRepin}

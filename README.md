@@ -1,7 +1,7 @@
 <div align="center">
   <img src="public/icon.svg" alt="FloatNote Logo" width="84" height="84" />
   <h1>Floating Notes (FloatNote)</h1>
-  <p><sub>Developed by <a href="https://github.com/inbox-hasibur"><strong>IncodeBD</strong></a></sub></p>
+  <p><sub>Developed by <a href="https://incodebd.com"><strong>IncodeBD</strong></a></sub></p>
 
   <p>
     <a href="https://floating-notes.vercel.app"><img src="https://img.shields.io/badge/Live_App-floating--notes.vercel.app-18181B?style=flat-square&logo=vercel" alt="Live App" /></a>
@@ -138,6 +138,7 @@ npm run build         # Production Next.js Turbopack build
 
 ## Developer & Credits
 
-- **Developed By:** [IncodeBD](https://github.com/inbox-hasibur) (Hasibur)
+- **Developed By:** [IncodeBD](https://incodebd.com) (Hasibur)
+- **Android Floating Overlay APK:** [Download Latest APK](https://github.com/inbox-hasibur/Floating-Notes/releases/download/android-latest/FloatNote-Android.apk)
 - **Live App:** [floating-notes.vercel.app](https://floating-notes.vercel.app)
 - **Guide & FAQ:** [floating-notes.vercel.app/guide](https://floating-notes.vercel.app/guide)

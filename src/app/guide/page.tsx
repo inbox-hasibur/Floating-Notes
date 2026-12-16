@@ -2,11 +2,11 @@ import type { Metadata } from 'next';
 import Link from 'next/link';
 import {
   SITE_DEVELOPER,
-  SITE_GITHUB_PROFILE,
   SITE_NAME,
   SITE_REPO_URL,
   SITE_SHORT_NAME,
   SITE_URL,
+  SITE_WEBSITE,
 } from '@/lib/site';
 
 export const dynamic = 'force-static';
@@ -45,7 +45,7 @@ export default function GuidePage() {
             <span className="text-xs" style={{ color: 'var(--text-muted)' }}>
               Developed by{' '}
               <a
-                href={SITE_GITHUB_PROFILE}
+                href={SITE_WEBSITE}
                 target="_blank"
                 rel="noopener noreferrer"
                 className="underline font-medium"
@@ -223,7 +223,15 @@ export default function GuidePage() {
         >
           <span>
             {SITE_NAME} ({SITE_SHORT_NAME}) &mdash; Developed by{' '}
-            <strong style={{ color: 'var(--text)' }}>{SITE_DEVELOPER}</strong>
+            <a
+              href={SITE_WEBSITE}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="font-semibold hover:underline"
+              style={{ color: 'var(--text)' }}
+            >
+              {SITE_DEVELOPER}
+            </a>
           </span>
           <Link href="/" className="underline font-medium" style={{ color: 'var(--text)' }}>
             Launch Floating Notes &rarr;

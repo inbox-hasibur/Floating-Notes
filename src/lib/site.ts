@@ -15,8 +15,11 @@ export const SITE_NAME = 'Floating Notes';
 export const SITE_SHORT_NAME = 'FloatNote';
 export const SITE_DEVELOPER = 'IncodeBD';
 export const SITE_MAINTAINER = 'Hasibur';
+export const SITE_WEBSITE = 'https://incodebd.com';
 export const SITE_GITHUB_PROFILE = 'https://github.com/inbox-hasibur';
 export const SITE_REPO_URL = 'https://github.com/inbox-hasibur/Floating-Notes';
+export const SITE_RELEASES_URL = `${SITE_REPO_URL}/releases`;
+export const SITE_APK_DOWNLOAD_URL = `${SITE_REPO_URL}/releases/download/android-latest/FloatNote-Android.apk`;
 
 export const SITE_TITLE =
   'Floating Notes — Online Sticky Notes & Always-on-Top Notes App | FloatNote';

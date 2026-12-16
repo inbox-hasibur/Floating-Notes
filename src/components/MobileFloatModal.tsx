@@ -4,6 +4,7 @@ import { useSyncExternalStore } from 'react';
 import { createPortal } from 'react-dom';
 import { useRouter } from 'next/navigation';
 import { promptPwaInstall, usePwaStatus } from '@/lib/pwa';
+import { SITE_APK_DOWNLOAD_URL, SITE_RELEASES_URL } from '@/lib/site';
 import {
   CheckCircle2,
   Download,
@@ -95,6 +96,58 @@ export default function MobileFloatModal({
         </div>
 
         <div className="p-4 space-y-3.5 text-xs leading-relaxed">
+          {platformHint !== 'ios' && (
+            <div
+              className="p-3 rounded-xl space-y-2"
+              style={{
+                background: 'var(--bg-alt)',
+                border: '1px solid var(--border-strong)',
+              }}
+            >
+              <div className="flex items-center justify-between gap-2">
+                <span className="font-semibold" style={{ color: 'var(--text)' }}>
+                  Android Floating App (.apk) — Recommended
+                </span>
+                <span
+                  className="px-1.5 py-0.5 rounded text-[10px] font-semibold"
+                  style={{ background: 'var(--text)', color: 'var(--bg)' }}
+                >
+                  Over Any App
+                </span>
+              </div>
+              <p className="text-[11.5px]" style={{ color: 'var(--text-muted)' }}>
+                Grants official Android &ldquo;Display over other apps&rdquo; permission so
+                FloatNote floats as a draggable, editable capsule &amp; card directly over
+                WhatsApp, YouTube, or any app in 1 tap.
+              </p>
+              <div className="flex items-center gap-2 pt-0.5">
+                <a
+                  href={SITE_APK_DOWNLOAD_URL}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="flex-1 inline-flex items-center justify-center gap-1.5 px-3 py-2.5 rounded-xl text-xs font-semibold transition-opacity hover:opacity-90"
+                  style={{ background: 'var(--text)', color: 'var(--bg)' }}
+                >
+                  <Download size={14} />
+                  Download Android APK
+                </a>
+                <a
+                  href={SITE_RELEASES_URL}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex items-center justify-center gap-1 px-2.5 py-2.5 rounded-xl text-[11px] font-medium"
+                  style={{
+                    background: 'var(--bg-card)',
+                    color: 'var(--text)',
+                    border: '1px solid var(--border-strong)',
+                  }}
+                >
+                  Releases
+                </a>
+              </div>
+            </div>
+          )}
+
           <div
             className="p-3 rounded-xl space-y-1.5"
             style={{
@@ -104,12 +157,12 @@ export default function MobileFloatModal({
             }}
           >
             <p className="font-semibold" style={{ color: 'var(--text)' }}>
-              Why Chrome tabs can&apos;t auto-float outside the browser
+              Or use Browser PWA Pop-up View (No APK)
             </p>
             <p>
-              Android &amp; iOS block websites from opening editable overlays outside the browser.
-              To type &amp; float over WhatsApp, YouTube, or any app with zero URL bar, use{' '}
-              <strong style={{ color: 'var(--text)' }}>Installed App + Pop-up View</strong>:
+              Chrome &amp; Safari block web pages from auto-floating outside the browser. To float
+              without the APK, install the PWA and trigger your phone&apos;s{' '}
+              <strong style={{ color: 'var(--text)' }}>Pop-up View</strong>:
             </p>
           </div>
 
@@ -210,8 +263,7 @@ export default function MobileFloatModal({
           </button>
 
           <p className="text-[10.5px]" style={{ color: 'var(--text-muted)' }}>
-            Note: Automatic 1-tap Chrome-free bubbles without Recents require a native Android APK
-            (<code className="text-[10px]">SYSTEM_ALERT_WINDOW</code>).
+            Synced live with your Guest, Keyword, and Email workspaces.
           </p>
         </div>
       </div>
