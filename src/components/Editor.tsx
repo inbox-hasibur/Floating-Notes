@@ -386,8 +386,12 @@ export default function Editor() {
     return (
       <main className="flex-1 flex flex-col h-full overflow-y-auto" style={{ background: 'var(--bg)' }}>
         <div
-          className="flex items-center justify-between px-4 py-3 border-b md:hidden"
-          style={{ background: 'var(--bg-sidebar)', borderColor: 'var(--border)' }}
+          className="flex items-center justify-between px-4 pb-3 border-b md:hidden"
+          style={{
+            background: 'var(--bg-sidebar)',
+            borderColor: 'var(--border)',
+            paddingTop: 'max(0.75rem, var(--safe-top))',
+          }}
         >
           <button
             type="button"
@@ -532,11 +536,12 @@ export default function Editor() {
       />
 
       <header
-        className="sticky top-0 z-20 px-3 sm:px-6 py-2 border-b shrink-0"
+        className="sticky top-0 z-20 px-3 sm:px-6 pb-2 border-b shrink-0"
         style={{
           background: 'color-mix(in srgb, var(--bg) 90%, transparent)',
           backdropFilter: 'blur(8px)',
           borderColor: 'var(--border)',
+          paddingTop: 'max(0.5rem, var(--safe-top))',
         }}
       >
         <div className="flex items-center justify-between gap-2">
@@ -904,8 +909,13 @@ export default function Editor() {
       </div>
 
       <footer
-        className="px-4 sm:px-6 py-1.5 border-t flex items-center justify-between text-[11px] shrink-0"
-        style={{ background: 'var(--bg-sidebar)', borderColor: 'var(--border)', color: 'var(--text-muted)' }}
+        className="px-4 sm:px-6 pt-1.5 border-t flex items-center justify-between text-[11px] shrink-0"
+        style={{
+          background: 'var(--bg-sidebar)',
+          borderColor: 'var(--border)',
+          color: 'var(--text-muted)',
+          paddingBottom: 'max(0.375rem, var(--safe-bottom))',
+        }}
       >
         <span>
           {wordCount} word{wordCount !== 1 ? 's' : ''} · {charCount} chars · Paste image / $LaTeX$ / .md supported

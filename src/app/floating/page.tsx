@@ -403,7 +403,13 @@ export default function FloatingPage() {
       )}
 
       {/* Seamless single-layer canvas without double top bar */}
-      <div className="flex-1 overflow-y-auto px-3.5 pt-2.5 pb-3">
+      <div
+        className="flex-1 overflow-y-auto px-3.5"
+        style={{
+          paddingTop: isEmbeddedNav ? 'max(0.625rem, var(--safe-top))' : '0.625rem',
+          paddingBottom: isEmbeddedNav ? 'max(0.75rem, var(--safe-bottom))' : '0.75rem',
+        }}
+      >
         <div className="flex items-center justify-between gap-2 mb-1.5">
           <div className="flex items-center gap-2 min-w-0 flex-1">
             {isEmbeddedNav && (

@@ -9,6 +9,7 @@ import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import android.provider.Settings
+import android.util.DisplayMetrics
 import android.view.View
 import android.webkit.CookieManager
 import android.webkit.JavascriptInterface
@@ -27,11 +28,18 @@ import androidx.annotation.Keep
 import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.content.ContextCompat
+import androidx.core.view.ViewCompat
 import androidx.core.view.WindowCompat
+import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
 
 class MainActivity : AppCompatActivity() {
 
+    private lateinit var mainRoot: LinearLayout
+    private lateinit var statusBarSpacer: View
+    private lateinit var leftCutoutSpacer: View
+    private lateinit var rightCutoutSpacer: View
+    private lateinit var navBarSpacer: View
     private lateinit var mainWebView: WebView
     private lateinit var overlayPermBanner: LinearLayout
     private var filePathCallback: ValueCallback<Array<Uri>>? = null
@@ -39,6 +47,12 @@ class MainActivity : AppCompatActivity() {
     private var pendingNoteId: String = ""
     private var pendingNoteTitle: String = "Note"
     private var launchOverlayAfterPermission = false
+
+    private var insetsReceived = false
+    private var lastInsetsTop = 0
+    private var lastInsetsBottom = 0
+    private var lastInsetsLeft = 0
+    private var lastInsetsRight = 0
 
     private val fileChooserLauncher = registerForActivityResult(
         ActivityResultContracts.StartActivityForResult()
@@ -89,21 +103,41 @@ class MainActivity : AppCompatActivity() {
     @SuppressLint("SetJavaScriptEnabled")
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        WindowCompat.setDecorFitsSystemWindows(window, true)
+        WindowCompat.setDecorFitsSystemWindows(window, false)
         setContentView(R.layout.activity_main)
 
-        window.statusBarColor = Color.parseColor("#FAFAFA")
-        window.navigationBarColor = Color.parseColor("#FAFAFA")
-        WindowInsetsControllerCompat(window, window.decorView).apply {
-            isAppearanceLightStatusBars = true
-            isAppearanceLightNavigationBars = true
-        }
-
+        mainRoot = findViewById(R.id.mainRoot)
+        statusBarSpacer = findViewById(R.id.statusBarSpacer)
+        leftCutoutSpacer = findViewById(R.id.leftCutoutSpacer)
+        rightCutoutSpacer = findViewById(R.id.rightCutoutSpacer)
+        navBarSpacer = findViewById(R.id.navBarSpacer)
         mainWebView = findViewById(R.id.mainWebView)
         overlayPermBanner = findViewById(R.id.overlayPermBanner)
+
         findViewById<TextView>(R.id.btnGrantBanner).setOnClickListener {
             openOverlaySettings()
         }
+
+        applyNativeThemeColors(isDark = false)
+
+        ViewCompat.setOnApplyWindowInsetsListener(mainRoot) { _, insets ->
+            insetsReceived = true
+            val bars = insets.getInsetsIgnoringVisibility(
+                WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout()
+            )
+            val ime = insets.getInsets(WindowInsetsCompat.Type.ime())
+            lastInsetsLeft = bars.left
+            lastInsetsTop = bars.top
+            lastInsetsRight = bars.right
+            lastInsetsBottom = maxOf(bars.bottom, ime.bottom)
+            applySafeAreaSpacers()
+            WindowInsetsCompat.CONSUMED
+        }
+        mainRoot.viewTreeObserver.addOnGlobalLayoutListener {
+            applySafeAreaSpacers()
+        }
+        ViewCompat.requestApplyInsets(mainRoot)
+        mainRoot.post { applySafeAreaSpacers() }
 
         configureWebView()
         mainWebView.loadUrl(getString(R.string.app_url))
@@ -121,6 +155,79 @@ class MainActivity : AppCompatActivity() {
 
         updatePermissionBanner()
         maybePromptOverlayOnFirstLaunch()
+    }
+
+    private fun readSystemDimenPx(name: String): Int {
+        val resId = resources.getIdentifier(name, "dimen", "android")
+        return if (resId > 0) resources.getDimensionPixelSize(resId) else 0
+    }
+
+    private fun readScreenBounds(): Pair<Int, Int> {
+        return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            val bounds = windowManager.currentWindowMetrics.bounds
+            bounds.width() to bounds.height()
+        } else {
+            val dm = DisplayMetrics()
+            @Suppress("DEPRECATION")
+            windowManager.defaultDisplay.getRealMetrics(dm)
+            dm.widthPixels to dm.heightPixels
+        }
+    }
+
+    private fun applySafeAreaSpacers() {
+        val rootLoc = IntArray(2)
+        mainRoot.getLocationOnScreen(rootLoc)
+        val (screenW, screenH) = readScreenBounds()
+
+        val statusFloor = if (lastInsetsTop > 0) lastInsetsTop else readSystemDimenPx("status_bar_height")
+        val targetTop = maxOf(0, statusFloor - rootLoc[1])
+
+        val targetLeft = maxOf(0, lastInsetsLeft - rootLoc[0])
+        val rightScreenGap = if (mainRoot.width > 0) maxOf(0, screenW - (rootLoc[0] + mainRoot.width)) else 0
+        val targetRight = maxOf(0, lastInsetsRight - rightScreenGap)
+
+        val bottomScreenGap = if (mainRoot.height > 0) maxOf(0, screenH - (rootLoc[1] + mainRoot.height)) else 0
+        val fallbackNav = if (!insetsReceived) readSystemDimenPx("navigation_bar_height") else 0
+        val bottomFloor = maxOf(lastInsetsBottom, fallbackNav)
+        val targetBottom = maxOf(0, bottomFloor - bottomScreenGap)
+
+        updateViewHeightIfChanged(statusBarSpacer, targetTop)
+        updateViewHeightIfChanged(navBarSpacer, targetBottom)
+        updateViewWidthIfChanged(leftCutoutSpacer, targetLeft)
+        updateViewWidthIfChanged(rightCutoutSpacer, targetRight)
+    }
+
+    private fun updateViewHeightIfChanged(view: View, targetHeight: Int) {
+        val lp = view.layoutParams
+        if (lp.height != targetHeight) {
+            lp.height = targetHeight
+            view.layoutParams = lp
+        }
+    }
+
+    private fun updateViewWidthIfChanged(view: View, targetWidth: Int) {
+        val lp = view.layoutParams
+        if (lp.width != targetWidth) {
+            lp.width = targetWidth
+            view.layoutParams = lp
+        }
+    }
+
+    private fun applyNativeThemeColors(isDark: Boolean) {
+        val bgHex = if (isDark) "#09090B" else "#FAFAFA"
+        val bgColor = Color.parseColor(bgHex)
+        window.statusBarColor = bgColor
+        window.navigationBarColor = bgColor
+        WindowInsetsControllerCompat(window, window.decorView).apply {
+            isAppearanceLightStatusBars = !isDark
+            isAppearanceLightNavigationBars = !isDark
+        }
+        mainRoot.setBackgroundColor(bgColor)
+        statusBarSpacer.setBackgroundColor(bgColor)
+        leftCutoutSpacer.setBackgroundColor(bgColor)
+        rightCutoutSpacer.setBackgroundColor(bgColor)
+        navBarSpacer.setBackgroundColor(bgColor)
+        mainWebView.setBackgroundColor(bgColor)
     }
 
     private fun maybePromptOverlayOnFirstLaunch() {
@@ -144,24 +251,7 @@ class MainActivity : AppCompatActivity() {
         super.onResume()
         mainWebView.onResume()
         updatePermissionBanner()
-        maybePromptOverlayOnFirstLaunch()
-    }
-
-    private fun maybePromptOverlayOnFirstLaunch() {
-        if (Settings.canDrawOverlays(this)) return
-        val prefs = getSharedPreferences("floatnote_prefs", MODE_PRIVATE)
-        if (prefs.getBoolean("asked_overlay_once", false)) return
-        prefs.edit().putBoolean("asked_overlay_once", true).apply()
-
-        AlertDialog.Builder(this)
-            .setTitle(R.string.permission_title)
-            .setMessage(R.string.permission_message)
-            .setPositiveButton(R.string.permission_grant) { _, _ ->
-                launchOverlayAfterPermission = false
-                openOverlaySettings()
-            }
-            .setNegativeButton(R.string.permission_cancel, null)
-            .show()
+        mainRoot.post { applySafeAreaSpacers() }
     }
 
     override fun onPause() {
@@ -325,6 +415,13 @@ class MainActivity : AppCompatActivity() {
         fun requestOverlayPermission() {
             runOnUiThread {
                 openOverlaySettings()
+            }
+        }
+
+        @JavascriptInterface
+        fun setThemeMode(isDark: Boolean) {
+            runOnUiThread {
+                applyNativeThemeColors(isDark)
             }
         }
     }

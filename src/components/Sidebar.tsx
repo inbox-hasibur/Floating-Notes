@@ -160,6 +160,11 @@ export default function Sidebar() {
   const importInputRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
+    if (!mounted) return;
+    getAndroidBridge()?.setThemeMode?.(theme === 'dark');
+  }, [mounted, theme]);
+
+  useEffect(() => {
     if (editingTitleId && editInputRef.current) {
       editInputRef.current.focus();
       editInputRef.current.select();
@@ -700,8 +705,11 @@ export default function Sidebar() {
         style={{ background: 'var(--bg-sidebar)', borderColor: 'var(--border)' }}
       >
         <div
-          className="px-3.5 py-3 flex items-center justify-between border-b shrink-0"
-          style={{ borderColor: 'var(--border)' }}
+          className="px-3.5 pb-3 flex items-center justify-between border-b shrink-0"
+          style={{
+            borderColor: 'var(--border)',
+            paddingTop: 'max(0.75rem, var(--safe-top))',
+          }}
         >
           <div className="flex items-center gap-2">
             <span
@@ -1294,8 +1302,12 @@ export default function Sidebar() {
         )}
 
         <div
-          className="px-3.5 py-2.5 border-t flex items-center justify-between text-[11px] shrink-0"
-          style={{ borderColor: 'var(--border)', color: 'var(--text-muted)' }}
+          className="px-3.5 pt-2.5 border-t flex items-center justify-between text-[11px] shrink-0"
+          style={{
+            borderColor: 'var(--border)',
+            color: 'var(--text-muted)',
+            paddingBottom: 'max(0.625rem, var(--safe-bottom))',
+          }}
         >
           <span>
             {notes.length} note{notes.length !== 1 ? 's' : ''}

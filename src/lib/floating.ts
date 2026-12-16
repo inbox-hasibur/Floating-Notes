@@ -49,6 +49,7 @@ export interface AndroidFloatBridgeApi {
   closeFloatingNote?: () => void;
   hasOverlayPermission?: () => boolean;
   requestOverlayPermission?: () => void;
+  setThemeMode?: (isDark: boolean) => void;
 }
 
 export function getAndroidBridge(): AndroidFloatBridgeApi | null {

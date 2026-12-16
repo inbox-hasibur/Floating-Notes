@@ -87,6 +87,8 @@ class FloatingOverlayService : Service() {
         savedCardWidth = minOf(dpToPx(320), metrics.widthPixels - dpToPx(24))
         savedCardHeight = minOf(dpToPx(300), (metrics.heightPixels * 0.48f).toInt())
 
+        val minTopY = readStatusBarFloorPx()
+
         layoutParams = WindowManager.LayoutParams(
             savedCardWidth,
             savedCardHeight,
@@ -98,7 +100,7 @@ class FloatingOverlayService : Service() {
         ).apply {
             gravity = Gravity.TOP or Gravity.START
             x = dpToPx(16)
-            y = dpToPx(96)
+            y = maxOf(dpToPx(96), minTopY + dpToPx(16))
             softInputMode = WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE
         }
 
@@ -240,8 +242,9 @@ class FloatingOverlayService : Service() {
                         val metrics = resources.displayMetrics
                         val dx = (event.rawX - touchX).toInt()
                         val dy = (event.rawY - touchY).toInt()
+                        val minTop = readStatusBarFloorPx()
                         layoutParams.x = (startX + dx).coerceIn(0, maxOf(0, metrics.widthPixels - dpToPx(80)))
-                        layoutParams.y = (startY + dy).coerceIn(dpToPx(32), maxOf(dpToPx(32), metrics.heightPixels - dpToPx(80)))
+                        layoutParams.y = (startY + dy).coerceIn(minTop, maxOf(minTop, metrics.heightPixels - dpToPx(80)))
                         updateOverlayLayoutSafe()
                         return true
                     }
@@ -272,8 +275,9 @@ class FloatingOverlayService : Service() {
                         val dy = (event.rawY - touchY).toInt()
                         if (abs(dx) > 10 || abs(dy) > 10) moved = true
                         val metrics = resources.displayMetrics
+                        val minTop = readStatusBarFloorPx()
                         layoutParams.x = (startX + dx).coerceIn(0, maxOf(0, metrics.widthPixels - dpToPx(80)))
-                        layoutParams.y = (startY + dy).coerceIn(dpToPx(32), maxOf(dpToPx(32), metrics.heightPixels - dpToPx(50)))
+                        layoutParams.y = (startY + dy).coerceIn(minTop, maxOf(minTop, metrics.heightPixels - dpToPx(50)))
                         updateOverlayLayoutSafe()
                         return true
                     }
@@ -414,6 +418,12 @@ class FloatingOverlayService : Service() {
             Intent(this, FloatingOverlayService::class.java).apply { action = actionName },
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
+    }
+
+    private fun readStatusBarFloorPx(): Int {
+        val resId = resources.getIdentifier("status_bar_height", "dimen", "android")
+        val dimenPx = if (resId > 0) resources.getDimensionPixelSize(resId) else 0
+        return maxOf(dpToPx(44), dimenPx + dpToPx(8))
     }
 
     private fun dpToPx(dp: Int): Int {
