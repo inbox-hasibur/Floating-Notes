@@ -67,9 +67,17 @@ class MainActivity : AppCompatActivity() {
         ActivityResultContracts.StartActivityForResult()
     ) {
         updatePermissionBanner()
-        if (Settings.canDrawOverlays(this) && launchOverlayAfterPermission) {
-            launchOverlayAfterPermission = false
-            startFloatingOverlayWithNotificationCheck(pendingNoteId, pendingNoteTitle)
+        if (Settings.canDrawOverlays(this)) {
+            if (launchOverlayAfterPermission) {
+                launchOverlayAfterPermission = false
+                startFloatingOverlayWithNotificationCheck(pendingNoteId, pendingNoteTitle)
+            } else {
+                Toast.makeText(
+                    this,
+                    "Floating permission enabled! Tap Float on any note.",
+                    Toast.LENGTH_SHORT
+                ).show()
+            }
         }
     }
 
@@ -120,12 +128,48 @@ class MainActivity : AppCompatActivity() {
         })
 
         updatePermissionBanner()
+        maybePromptOverlayOnFirstLaunch()
+    }
+
+    private fun maybePromptOverlayOnFirstLaunch() {
+        if (Settings.canDrawOverlays(this)) return
+        val prefs = getSharedPreferences("floatnote_prefs", MODE_PRIVATE)
+        if (prefs.getBoolean("asked_overlay_once", false)) return
+        prefs.edit().putBoolean("asked_overlay_once", true).apply()
+
+        AlertDialog.Builder(this)
+            .setTitle(R.string.permission_title)
+            .setMessage(R.string.permission_message)
+            .setPositiveButton(R.string.permission_grant) { _, _ ->
+                launchOverlayAfterPermission = false
+                openOverlaySettings()
+            }
+            .setNegativeButton(R.string.permission_cancel, null)
+            .show()
     }
 
     override fun onResume() {
         super.onResume()
         mainWebView.onResume()
         updatePermissionBanner()
+        maybePromptOverlayOnFirstLaunch()
+    }
+
+    private fun maybePromptOverlayOnFirstLaunch() {
+        if (Settings.canDrawOverlays(this)) return
+        val prefs = getSharedPreferences("floatnote_prefs", MODE_PRIVATE)
+        if (prefs.getBoolean("asked_overlay_once", false)) return
+        prefs.edit().putBoolean("asked_overlay_once", true).apply()
+
+        AlertDialog.Builder(this)
+            .setTitle(R.string.permission_title)
+            .setMessage(R.string.permission_message)
+            .setPositiveButton(R.string.permission_grant) { _, _ ->
+                launchOverlayAfterPermission = false
+                openOverlaySettings()
+            }
+            .setNegativeButton(R.string.permission_cancel, null)
+            .show()
     }
 
     override fun onPause() {

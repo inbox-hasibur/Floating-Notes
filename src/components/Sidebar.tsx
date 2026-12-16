@@ -4,7 +4,7 @@ import { useState, useRef, useEffect, useMemo, useSyncExternalStore } from 'reac
 import { compareNotesOrder, Note, NoteColor, useNoteStore } from '@/store/useNoteStore';
 import { signOut, useSession } from 'next-auth/react';
 import { useTheme } from 'next-themes';
-import { openPopupWindow } from '@/lib/floating';
+import { getAndroidBridge, openPopupWindow } from '@/lib/floating';
 import { htmlToPlainText } from '@/lib/exporter';
 import { markdownToHtml } from '@/lib/markdownHelper';
 import { NOTE_COLORS, getNoteAccentHex } from '@/lib/noteColors';
@@ -47,7 +47,7 @@ import {
 } from 'lucide-react';
 
 import { promptPwaInstall, usePwaStatus } from '@/lib/pwa';
-import { SITE_DEVELOPER, SITE_WEBSITE } from '@/lib/site';
+import { SITE_APK_DOWNLOAD_URL, SITE_DEVELOPER, SITE_WEBSITE } from '@/lib/site';
 
 function formatRelativeTime(ts: number): string {
   const diffSec = Math.max(0, Math.floor((Date.now() - ts) / 1000));
@@ -120,7 +120,7 @@ export default function Sidebar() {
   const { data: session, status } = useSession();
   const { theme, setTheme } = useTheme();
   const mounted = useSyncExternalStore(
-    () => () => {},
+    () => () => { },
     () => true,
     () => false
   );
@@ -140,7 +140,12 @@ export default function Sidebar() {
 
   const [dragNoteId, setDragNoteId] = useState<string | null>(null);
   const [signingOut, setSigningOut] = useState(false);
-  const { canInstall, isStandalone } = usePwaStatus();
+  const { canInstall, isStandalone, platformHint } = usePwaStatus();
+  const isAndroidApp = useSyncExternalStore(
+    () => () => {},
+    () => Boolean(getAndroidBridge()),
+    () => false
+  );
   const [dropTarget, setDropTarget] = useState<{
     group: string;
     index: number;
@@ -231,12 +236,12 @@ export default function Sidebar() {
     const q = searchQuery.trim().toLowerCase();
     const list = q
       ? notes.filter((n) => {
-          const titleMatch = (n.title || '').toLowerCase().includes(q);
-          const bodyMatch = htmlToPlainText(n.content || '').toLowerCase().includes(q);
-          const tagMatch = (n.tags || []).some((t) => t.toLowerCase().includes(q));
-          const groupMatch = (n.group || '').toLowerCase().includes(q);
-          return titleMatch || bodyMatch || tagMatch || groupMatch;
-        })
+        const titleMatch = (n.title || '').toLowerCase().includes(q);
+        const bodyMatch = htmlToPlainText(n.content || '').toLowerCase().includes(q);
+        const tagMatch = (n.tags || []).some((t) => t.toLowerCase().includes(q));
+        const groupMatch = (n.group || '').toLowerCase().includes(q);
+        return titleMatch || bodyMatch || tagMatch || groupMatch;
+      })
       : notes;
 
     return [...list].sort(compareNotesOrder);
@@ -387,9 +392,8 @@ export default function Sidebar() {
               setMobileSidebarOpen(false);
             }
           }}
-          className={`group relative rounded-xl p-2.5 transition-all cursor-pointer select-none ${
-            dragNoteId === note.id ? 'opacity-45' : 'opacity-100'
-          }`}
+          className={`group relative rounded-xl p-2.5 transition-all cursor-pointer select-none ${dragNoteId === note.id ? 'opacity-45' : 'opacity-100'
+            }`}
           style={{
             background: isActive ? 'var(--bg-card)' : 'transparent',
             border: isActive
@@ -691,9 +695,8 @@ export default function Sidebar() {
       )}
 
       <aside
-        className={`fixed inset-y-0 left-0 z-40 w-[280px] md:w-72 md:static flex flex-col border-r transition-transform duration-200 ease-out ${
-          mobileSidebarOpen ? 'translate-x-0' : '-translate-x-full md:translate-x-0'
-        }`}
+        className={`fixed inset-y-0 left-0 z-40 w-[280px] md:w-72 md:static flex flex-col border-r transition-transform duration-200 ease-out ${mobileSidebarOpen ? 'translate-x-0' : '-translate-x-full md:translate-x-0'
+          }`}
         style={{ background: 'var(--bg-sidebar)', borderColor: 'var(--border)' }}
       >
         <div
@@ -1175,11 +1178,10 @@ export default function Sidebar() {
                       <div
                         className="space-y-1 ml-2.5 pl-2 pr-0.5 pb-1"
                         style={{
-                          borderLeft: `2px solid ${
-                            groupHex
-                              ? `color-mix(in srgb, ${groupHex} 55%, transparent)`
-                              : 'var(--border-strong)'
-                          }`,
+                          borderLeft: `2px solid ${groupHex
+                            ? `color-mix(in srgb, ${groupHex} 55%, transparent)`
+                            : 'var(--border-strong)'
+                            }`,
                         }}
                       >
                         {items.length === 0 ? (
@@ -1250,13 +1252,34 @@ export default function Sidebar() {
           )}
         </div>
 
-        {canInstall && !isStandalone && (
+        {!isAndroidApp && (platformHint === 'android' || platformHint === 'samsung') && (
           <div
             className="px-3 py-2 border-t flex items-center justify-between gap-2 text-[11px] shrink-0"
             style={{ background: 'var(--bg-alt)', borderColor: 'var(--border)' }}
           >
-          <span className="truncate" style={{ color: 'var(--text-muted)' }}>
-              Install App (Pop-up ready)
+            <span className="truncate" style={{ color: 'var(--text-muted)' }}>
+              FloatingNote Android (.apk)
+            </span>
+            <a
+              href={SITE_APK_DOWNLOAD_URL}
+              download="FloatingNote-Android.apk"
+              rel="noopener noreferrer"
+              className="inline-flex items-center gap-1 px-2 py-1 rounded-md text-[10.5px] font-semibold cursor-pointer shrink-0"
+              style={{ background: 'var(--text)', color: 'var(--bg)' }}
+            >
+              <Download size={11} />
+              Download APK
+            </a>
+          </div>
+        )}
+
+        {!isAndroidApp && platformHint === 'desktop' && canInstall && !isStandalone && (
+          <div
+            className="px-3 py-2 border-t flex items-center justify-between gap-2 text-[11px] shrink-0"
+            style={{ background: 'var(--bg-alt)', borderColor: 'var(--border)' }}
+          >
+            <span className="truncate" style={{ color: 'var(--text-muted)' }}>
+              Install Desktop App
             </span>
             <button
               type="button"

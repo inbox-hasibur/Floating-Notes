@@ -30,7 +30,7 @@ export default function MobileFloatModal({
   const router = useRouter();
   const { canInstall, isStandalone, platformHint } = usePwaStatus();
   const mounted = useSyncExternalStore(
-    () => () => {},
+    () => () => { },
     () => true,
     () => false
   );
@@ -116,14 +116,14 @@ export default function MobileFloatModal({
                 </span>
               </div>
               <p className="text-[11.5px]" style={{ color: 'var(--text-muted)' }}>
-                Grants official Android &ldquo;Display over other apps&rdquo; permission so
-                FloatingNote floats as a draggable, editable capsule &amp; card directly over
-                WhatsApp, YouTube, or any app in 1 tap.
+                Download &amp; tap <strong style={{ color: 'var(--text)' }}>Open &rarr; Install</strong>,
+                then allow &ldquo;Display over other apps&rdquo; once to float &amp; type above
+                any app in 1 tap.
               </p>
               <div className="flex items-center gap-2 pt-0.5">
                 <a
                   href={SITE_APK_DOWNLOAD_URL}
-                  target="_blank"
+                  download="FloatingNote-Android.apk"
                   rel="noopener noreferrer"
                   className="flex-1 inline-flex items-center justify-center gap-1.5 px-3 py-2.5 rounded-xl text-xs font-semibold transition-opacity hover:opacity-90"
                   style={{ background: 'var(--text)', color: 'var(--bg)' }}
@@ -230,10 +230,10 @@ export default function MobileFloatModal({
                 isStandalone || !canInstall
                   ? { background: 'var(--text)', color: 'var(--bg)' }
                   : {
-                      background: 'var(--bg-alt)',
-                      color: 'var(--text)',
-                      border: '1px solid var(--border-strong)',
-                    }
+                    background: 'var(--bg-alt)',
+                    color: 'var(--text)',
+                    border: '1px solid var(--border-strong)',
+                  }
               }
             >
               <ExternalLink size={14} />
