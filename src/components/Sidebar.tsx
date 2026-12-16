@@ -700,13 +700,14 @@ export default function Sidebar() {
         style={{ background: 'var(--bg-sidebar)', borderColor: 'var(--border)' }}
       >
         <div
-          className="px-3.5 pb-3 flex items-center justify-between border-b shrink-0"
+          className="pr-3.5 pb-3 flex items-center justify-between border-b shrink-0 pwa-drag-region"
           style={{
             borderColor: 'var(--border)',
             paddingTop: 'max(0.75rem, var(--safe-top))',
+            paddingLeft: 'max(0.875rem, env(titlebar-area-x, 0px))',
           }}
         >
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-2 pwa-no-drag">
             <span
               className="w-7 h-7 rounded-lg flex items-center justify-center shrink-0"
               style={{

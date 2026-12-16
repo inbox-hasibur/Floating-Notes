@@ -72,7 +72,7 @@ Floating-Notes/
     │   ├── guide/
     │   │   └── page.tsx                       # Static SSR SEO/GEO Guide, comparison matrix & FAQ page (/guide)
     │   ├── favicon.ico                        # Fallback favicon
-    │   ├── globals.css                        # Tailwind v4 import, Light/Dark CSS tokens, .no-scrollbar, .ProseMirror (img, a, KaTeX)
+    │   ├── globals.css                        # Tailwind v4 import, Light/Dark CSS tokens, safe-area & --wco-top vars, .pwa-drag-region, .ProseMirror (img, a, KaTeX)
     │   ├── layout.tsx                         # Root server layout: SEO Metadata, JSON-LD @graph (IncodeBD + FAQPage), KaTeX CSS, Theme/Auth
     │   ├── page.tsx                           # Home ("/") shell: WorkspaceCoordinator + Sidebar + Editor + WorkspaceModal + FloatingMiniPad
     │   ├── robots.ts                          # Dynamic /robots.txt allowing crawlers & AI bots on / and /guide, disallowing /api & /floating
@@ -345,7 +345,7 @@ Click "Float" in Editor (FloatingDock.tsx)
 ### 7.1 Browser Platform Limits (Documented Architectural Facts)
 - **Chromium Origin Strip on Document PiP (and Wasm Reality):** Chrome and Edge enforce an OS-level origin strip (`https://floating-notes.vercel.app`) on external `documentPictureInPicture` windows and popups for anti-phishing protection; browser JavaScript or WebAssembly (even compiled from Rust, C++, or C) executes inside the browser sandbox and cannot hide, shrink, or restyle that browser frame. Only an optional external native OS shell (e.g., a lightweight **Rust/Tauri WebView2** or **C++ WebView2** companion wrapper rendering `https://floating-notes.vercel.app`) can turn off OS window decorations (`decorations: false`) completely.
 - **Mobile Cross-App Floating Constraint:** Mobile browsers (Chrome Android, Samsung Internet, Safari iOS) do not implement `Document Picture-in-Picture`, and Android `<video>` PiP is strictly read-only. For full 1-tap floating cards and collapsible bubbles on top of any Android app with live typing, use the companion **Android APK (`android/`)** using official `SYSTEM_ALERT_WINDOW`; for zero-install browser use, install the WebAPK and launch `/floating?mobile=1` in Android **Pop-up view**.
-- **PWA Desktop App Mode:** Installing via Chrome/Edge ("Install page as app") launches the main app using `window-controls-overlay` / `standalone` without the main browser address bar.
+- **PWA Desktop App Mode & WCO Window Dragging:** Installing via Chrome/Edge ("Install page as app") launches the main app using `window-controls-overlay` / `standalone` without the main browser address bar; `.pwa-drag-region` (`-webkit-app-region: drag`) across the Sidebar header, empty-state top drag strip, and `--wco-top` (`env(titlebar-area-height, 0px)`) padded `Editor` header enables native OS window dragging with `.pwa-no-drag` interactive exclusions.
 
 ### 7.2 Where to Implement Future Changes
 

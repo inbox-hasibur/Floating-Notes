@@ -24,6 +24,7 @@
   --safe-bottom: env(safe-area-inset-bottom, 0px);
   --safe-left: env(safe-area-inset-left, 0px);
   --safe-right: env(safe-area-inset-right, 0px);
+  --wco-top: env(titlebar-area-height, 0px);
 }
 
 .dark {
@@ -61,6 +62,22 @@ body {
 }
 .no-scrollbar::-webkit-scrollbar {
   display: none;
+}
+
+/* Desktop PWA (Window Controls Overlay) native titlebar drag & interactive exclusions */
+.pwa-drag-region {
+  -webkit-app-region: drag;
+  app-region: drag;
+}
+
+.pwa-no-drag,
+.pwa-drag-region button,
+.pwa-drag-region a,
+.pwa-drag-region input,
+.pwa-drag-region select,
+.pwa-drag-region [role="button"] {
+  -webkit-app-region: no-drag;
+  app-region: no-drag;
 }
 
 /* ProseMirror rich-text styles across Light & Dark themes */

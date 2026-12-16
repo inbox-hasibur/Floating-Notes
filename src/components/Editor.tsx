@@ -413,6 +413,11 @@ export default function Editor() {
           </button>
         </div>
 
+        <div
+          className="hidden md:block w-full shrink-0 pwa-drag-region select-none"
+          style={{ height: 'max(2.5rem, var(--wco-top))' }}
+        />
+
         <div className="flex-1 flex items-center justify-center p-6">
           <div className="max-w-xl w-full space-y-6">
             <div className="text-center space-y-2">
@@ -536,16 +541,15 @@ export default function Editor() {
       />
 
       <header
-        className="sticky top-0 z-20 px-3 sm:px-6 pb-2 border-b shrink-0"
+        className="sticky top-0 z-20 px-3 sm:px-6 pb-2 border-b shrink-0 pwa-drag-region"
         style={{
-          background: 'color-mix(in srgb, var(--bg) 90%, transparent)',
-          backdropFilter: 'blur(8px)',
+          background: 'var(--bg)',
           borderColor: 'var(--border)',
-          paddingTop: 'max(0.5rem, var(--safe-top))',
+          paddingTop: 'calc(max(0.5rem, var(--safe-top)) + var(--wco-top))',
         }}
       >
         <div className="flex items-center justify-between gap-2">
-          <div className="flex items-center gap-2 min-w-0">
+          <div className="flex items-center gap-2 min-w-0 pwa-no-drag">
             <button
               type="button"
               onClick={() => setMobileSidebarOpen(true)}
@@ -581,7 +585,7 @@ export default function Editor() {
             </span>
           </div>
 
-          <div className="flex items-center gap-1.5 shrink-0">
+          <div className="flex items-center gap-1.5 shrink-0 pwa-no-drag">
             <button
               type="button"
               onClick={handleCopyMarkdown}
